@@ -1,0 +1,28 @@
+# Blinkit Hot Wheels Stock & Price Alert Bot Configuration
+
+# Polling interval in seconds (minimum 45s recommended to avoid IP rate-limits)
+poll_interval_seconds: 60
+
+# Search query sent to Blinkit
+query: "hot wheels"
+
+# Only match products whose name or brand contains one of these terms (case-insensitive).
+# Set to [] to include all search results.
+brand_filter:
+  - "hot wheels"
+
+# Optional: only alert if price <= max_price (in INR). Set to null for no price cap.
+max_price: null
+
+# Optional: if non-empty, only alert for products matching at least one keyword (e.g., ["rx-7", "porsche", "skyline"])
+include_keywords: []
+
+# Alert when an already in-stock item drops in price
+alert_on_price_drop: true
+
+# Delivery addresses to monitor.
+# Tip: On Google Maps, right-click your building -> click the coordinates at the top to copy lat, lon.
+addresses:
+  - name: "Home"
+    lat: 28.6139
+    lon: 77.2090

@@ -1,0 +1,10 @@
+.env
+config.yaml
+state.db
+state.db-journal
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+WhatsApp Image*.jpeg
