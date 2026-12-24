@@ -81,15 +81,31 @@ object BlinkitChecker {
         }
 
         val inStockCount = matched.count { it.inStock }
+        var telegramNote = ""
         if (alerts.isNotEmpty()) {
             val message = formatTelegramHtml(cfg.addressName, alerts)
             sendLocalNotification(context, cfg.addressName, alerts)
             if (cfg.telegramBotToken.isNotEmpty() && cfg.telegramChatId.isNotEmpty()) {
-                sendTelegramMessage(cfg.telegramBotToken, cfg.telegramChatId, message)
+                try {
+                    sendTelegramMessage(cfg.telegramBotToken, cfg.telegramChatId, message)
+                } catch (e: Exception) {
+                    telegramNote = " (Telegram failed: ${e.message})"
+                }
             }
         }
 
-        return "Checked '${cfg.addressName}': ${matched.size} matched ($inStockCount in stock), ${alerts.size} new alert(s)."
+        return "Checked '${cfg.addressName}': ${matched.size} matched ($inStockCount in stock), ${alerts.size} new alert(s).$telegramNote"
+    }
+
+    fun sendTestTelegram(token: String, chatId: String) {
+        if (token.isBlank() || chatId.isBlank()) {
+            throw IllegalArgumentException("Enter both Telegram Bot Token and Chat ID first.")
+        }
+        sendTelegramMessage(
+            token.trim(),
+            chatId.trim(),
+            "<b>Hot Wheels Alert connected!</b>\nYou will receive Blinkit stock and price drop alerts here.",
+        )
     }
 
     private fun fetchBlinkitProducts(lat: Double, lon: Double): List<BlinkitProduct> {
@@ -190,22 +206,30 @@ object BlinkitChecker {
 
     private fun sendTelegramMessage(token: String, chatId: String, htmlText: String) {
         val url = "https://api.telegram.org/bot$token/sendMessage"
-        val payload = JSONObject()
-            .put("chat_id", chatId)
-            .put("text", htmlText)
-            .put("parse_mode", "HTML")
-            .put("disable_web_page_preview", true)
-            .toString()
+        val maxLen = 4000
+        var start = 0
+        while (start < htmlText.length) {
+            val end = minOf(start + maxLen, htmlText.length)
+            val chunk = htmlText.substring(start, end)
+            val payload = JSONObject()
+                .put("chat_id", chatId)
+                .put("text", chunk)
+                .put("parse_mode", "HTML")
+                .put("disable_web_page_preview", true)
+                .toString()
 
-        val req = Request.Builder()
-            .url(url)
-            .post(payload.toRequestBody("application/json".toMediaType()))
-            .build()
+            val req = Request.Builder()
+                .url(url)
+                .post(payload.toRequestBody("application/json".toMediaType()))
+                .build()
 
-        client.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) {
-                throw IllegalStateException("Telegram API HTTP ${resp.code}")
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    val errBody = resp.body?.string().orEmpty().take(120)
+                    throw IllegalStateException("HTTP ${resp.code} $errBody".trim())
+                }
             }
+            start = end
         }
     }
 

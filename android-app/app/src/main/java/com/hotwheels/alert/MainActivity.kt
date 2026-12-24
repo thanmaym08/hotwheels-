@@ -128,6 +128,29 @@ class MainActivity : AppCompatActivity() {
             refreshStatusText(tvStatus)
             Toast.makeText(this, "Background schedule stopped.", Toast.LENGTH_SHORT).show()
         }
+
+        findViewById<Button>(R.id.btnTestTelegram).setOnClickListener {
+            val token = etBotToken.text.toString().trim()
+            val chatId = etChatId.text.toString().trim()
+            Thread {
+                try {
+                    BlinkitChecker.sendTestTelegram(token, chatId)
+                    runOnUiThread {
+                        Toast.makeText(this, "Telegram test sent!", Toast.LENGTH_SHORT).show()
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread {
+                        Toast.makeText(this, "Telegram failed: ${e.message}", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }.start()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val tvStatus = findViewById<TextView>(R.id.tvStatus)
+        refreshStatusText(tvStatus)
     }
 
     private fun schedulePeriodicCheck(intervalMinutes: Long) {

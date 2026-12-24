@@ -30,7 +30,7 @@ class StockCheckWorker(
             Result.success()
         } catch (e: Exception) {
             store.saveLastStatus("[$timestamp] Error: ${e.message ?: "Unknown error"}")
-            Result.retry()
+            Result.success()
         }
     }
 
