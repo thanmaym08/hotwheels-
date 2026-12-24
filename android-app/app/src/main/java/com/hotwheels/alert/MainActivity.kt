@@ -1,12 +1,19 @@
 package com.hotwheels.alert
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.CancellationSignal
+import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.Button
@@ -139,6 +146,10 @@ class MainActivity : AppCompatActivity() {
             openUrl("https://blinkit.com/s/?q=hot%20wheels")
         }
 
+        findViewById<Button>(R.id.btnUseGps).setOnClickListener {
+            requestCurrentLocation(etLat, etLon)
+        }
+
         findViewById<Button>(R.id.btnTestTelegram).setOnClickListener {
             val token = etBotToken.text.toString().trim()
             val chatId = etChatId.text.toString().trim()
@@ -229,6 +240,100 @@ class MainActivity : AppCompatActivity() {
 
     private fun openUrl(url: String) {
         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    }
+
+    private fun requestCurrentLocation(etLat: EditText, etLon: EditText) {
+        val fineGranted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.ACCESS_FINE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED
+        val coarseGranted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (!fineGranted && !coarseGranted) {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                ),
+                102,
+            )
+            return
+        }
+        fetchSingleLocation(etLat, etLon)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 102) {
+            val granted = grantResults.any { it == PackageManager.PERMISSION_GRANTED }
+            if (granted) {
+                val etLat = findViewById<EditText>(R.id.etLat)
+                val etLon = findViewById<EditText>(R.id.etLon)
+                fetchSingleLocation(etLat, etLon)
+            } else {
+                Toast.makeText(this, "Location permission denied.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun fetchSingleLocation(etLat: EditText, etLon: EditText) {
+        val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val provider = when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && lm.isProviderEnabled(LocationManager.FUSED_PROVIDER) ->
+                LocationManager.FUSED_PROVIDER
+            lm.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
+            lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
+            else -> null
+        }
+
+        if (provider == null) {
+            Toast.makeText(this, "Turn on GPS/Location in phone settings.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val lastKnown = lm.getLastKnownLocation(provider)
+            ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+        if (lastKnown != null) {
+            applyLocation(etLat, etLon, lastKnown)
+            return
+        }
+
+        Toast.makeText(this, "Getting current GPS location...", Toast.LENGTH_SHORT).show()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            lm.getCurrentLocation(provider, CancellationSignal(), mainExecutor) { loc ->
+                if (loc != null) {
+                    applyLocation(etLat, etLon, loc)
+                } else {
+                    Toast.makeText(this, "Could not get GPS fix. Try again outdoors.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            lm.requestSingleUpdate(
+                provider,
+                object : LocationListener {
+                    override fun onLocationChanged(location: Location) {
+                        applyLocation(etLat, etLon, location)
+                    }
+                },
+                Looper.getMainLooper(),
+            )
+        }
+    }
+
+    private fun applyLocation(etLat: EditText, etLon: EditText, loc: Location) {
+        etLat.setText("%.6f".format(loc.latitude))
+        etLon.setText("%.6f".format(loc.longitude))
+        Toast.makeText(this, "Location updated! Tap 'Save & Start' to save.", Toast.LENGTH_SHORT).show()
     }
 
     private fun requestNotificationPermissionIfNeeded() {
