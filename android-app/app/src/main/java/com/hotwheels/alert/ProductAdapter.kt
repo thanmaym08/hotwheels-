@@ -47,6 +47,7 @@ class ProductAdapter(
         private val ivPhoto: ImageView = itemView.findViewById(R.id.ivCarPhoto)
         private val tvStoreBadge: TextView = itemView.findViewById(R.id.tvStoreBadge)
         private val tvStockBadge: TextView = itemView.findViewById(R.id.tvStockBadge)
+        private val tvRareBadge: TextView = itemView.findViewById(R.id.tvRareBadge)
         private val tvName: TextView = itemView.findViewById(R.id.tvCarName)
         private val tvPrice: TextView = itemView.findViewById(R.id.tvCarPrice)
         private val btnBuy: Button = itemView.findViewById(R.id.btnBuyNow)
@@ -61,6 +62,10 @@ class ProductAdapter(
                     tvStoreBadge.setTextColor(Color.parseColor("#F8CB46"))
                     tvStoreBadge.setBackgroundResource(R.drawable.badge_store_blinkit)
                 }
+                "firstcry" -> {
+                    tvStoreBadge.setTextColor(Color.parseColor("#C084FC"))
+                    tvStoreBadge.setBackgroundResource(R.drawable.badge_store_firstcry)
+                }
                 "toycra" -> {
                     tvStoreBadge.setTextColor(Color.parseColor("#00B4FF"))
                     tvStoreBadge.setBackgroundResource(R.drawable.badge_store_toycra)
@@ -71,15 +76,32 @@ class ProductAdapter(
                 }
             }
 
-            if (product.inStock) {
-                tvStockBadge.text = "IN STOCK"
-                tvStockBadge.setTextColor(Color.parseColor("#4ADE80"))
-                tvStockBadge.setBackgroundResource(R.drawable.badge_in_stock)
-            } else {
-                tvStockBadge.text = "SOLD OUT"
-                tvStockBadge.setTextColor(Color.parseColor("#94A3B8"))
-                tvStockBadge.setBackgroundResource(R.drawable.badge_out_stock)
+            when (product.status) {
+                StockStatus.IN_STOCK -> {
+                    tvStockBadge.text = "IN STOCK"
+                    tvStockBadge.setTextColor(Color.parseColor("#4ADE80"))
+                    tvStockBadge.setBackgroundResource(R.drawable.badge_in_stock)
+                }
+                StockStatus.COMING_SOON -> {
+                    tvStockBadge.text = "COMING SOON"
+                    tvStockBadge.setTextColor(Color.parseColor("#FBBF24"))
+                    tvStockBadge.setBackgroundResource(R.drawable.badge_coming_soon)
+                }
+                StockStatus.OUT_OF_STOCK -> {
+                    tvStockBadge.text = "SOLD OUT"
+                    tvStockBadge.setTextColor(Color.parseColor("#94A3B8"))
+                    tvStockBadge.setBackgroundResource(R.drawable.badge_out_stock)
+                }
             }
+
+            if (product.isPriorityMatch || product.isRare) {
+                tvRareBadge.visibility = View.VISIBLE
+                tvRareBadge.text = if (product.isPriorityMatch) "PRIORITY" else "RARE"
+            } else {
+                tvRareBadge.visibility = View.GONE
+            }
+
+            btnBuy.text = if (product.packageName.isNotEmpty()) "Open App ↗" else "Buy Now ↗"
 
             if (product.imageUrl.isNotBlank()) {
                 ivPhoto.load(product.imageUrl) {

@@ -1,0 +1,44 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Racing flame aura behind car -->
+    <path
+        android:fillColor="#FF5714"
+        android:pathData="M24,64 C24,42 40,28 58,28 C74,28 84,38 86,52 L74,50 C70,40 62,36 52,38 C42,40 35,48 34,60 Z" />
+    <path
+        android:fillColor="#FFB800"
+        android:pathData="M28,62 C30,48 42,38 56,38 C66,38 74,43 78,52 L68,51 C64,45 58,43 50,45 C42,47 36,53 35,61 Z" />
+    <!-- Sleek GT Racecar silhouette -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M20,62 L28,53 L43,49 L62,49 L76,55 L86,57 L88,63 L85,67 L78,67 C78,63 75,60 71,60 C67,60 64,63 64,67 L43,67 C43,63 40,60 36,60 C32,60 29,63 29,67 L22,67 Z" />
+    <!-- Cockpit & rear wing -->
+    <path
+        android:fillColor="#00B4FF"
+        android:pathData="M45,51 L60,51 L69,56 L42,56 Z" />
+    <path
+        android:fillColor="#FF5714"
+        android:pathData="M18,52 L26,52 L25,57 L19,57 Z" />
+    <!-- Wheels -->
+    <path
+        android:fillColor="#0F172A"
+        android:pathData="M36,61 A6,6 0 1,0 36,73 A6,6 0 1,0 36,61 Z" />
+    <path
+        android:fillColor="#FFB800"
+        android:pathData="M36,64 A3,3 0 1,0 36,70 A3,3 0 1,0 36,64 Z" />
+    <path
+        android:fillColor="#0F172A"
+        android:pathData="M71,61 A6,6 0 1,0 71,73 A6,6 0 1,0 71,61 Z" />
+    <path
+        android:fillColor="#FFB800"
+        android:pathData="M71,64 A3,3 0 1,0 71,70 A3,3 0 1,0 71,64 Z" />
+    <!-- Speed lines -->
+    <path
+        android:fillColor="#00B4FF"
+        android:pathData="M16,74 L54,74 L50,77 L12,77 Z" />
+    <path
+        android:fillColor="#FF5714"
+        android:pathData="M24,79 L68,79 L64,82 L20,82 Z" />
+</vector>

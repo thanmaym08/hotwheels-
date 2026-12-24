@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_app_gradient"
+    android:background="@drawable/bg_race_track"
     android:orientation="vertical">
 
     <!-- Content Container -->
@@ -37,6 +37,12 @@
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
+                    <ImageView
+                        android:layout_width="46dp"
+                        android:layout_height="34dp"
+                        android:layout_marginEnd="10dp"
+                        android:src="@drawable/ic_racecar_hero" />
+
                     <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
@@ -44,10 +50,11 @@
                         android:orientation="vertical">
 
                         <TextView
+                            android:id="@+id/tvLocationHeader"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:letterSpacing="0.14"
-                            android:text="HOT WHEELS RADAR"
+                            android:letterSpacing="0.10"
+                            android:text="HOME • PIN 110001"
                             android:textColor="#FF5714"
                             android:textSize="11sp"
                             android:textStyle="bold" />
@@ -55,19 +62,19 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Live Drops &amp; Deals"
+                            android:text="Race Drop Radar"
                             android:textColor="#F8FAFC"
-                            android:textSize="21sp"
+                            android:textSize="20sp"
                             android:textStyle="bold" />
                     </LinearLayout>
 
                     <Button
                         android:id="@+id/btnScanNow"
                         android:layout_width="wrap_content"
-                        android:layout_height="40dp"
+                        android:layout_height="38dp"
                         android:background="@drawable/btn_3d_accent"
-                        android:paddingLeft="16dp"
-                        android:paddingRight="16dp"
+                        android:paddingLeft="14dp"
+                        android:paddingRight="14dp"
                         android:text="Scan Now"
                         android:textAllCaps="false"
                         android:textColor="#FFFFFF"
@@ -86,9 +93,9 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="In Stock: 0  •  Lowest: --"
+                        android:text="Live: 0  •  Coming Soon: 0  •  Min: --"
                         android:textColor="#FFB800"
-                        android:textSize="13sp"
+                        android:textSize="12sp"
                         android:textStyle="bold" />
 
                     <TextView
@@ -108,8 +115,73 @@
                     android:paddingTop="4dp"
                     android:text="Tap 'Scan Now' to hunt Hot Wheels drops."
                     android:textColor="#94A3B8"
-                    android:textSize="12sp" />
+                    android:textSize="11sp" />
             </LinearLayout>
+
+            <!-- Status Filter Row (All / In Stock / Coming Soon / Rare VIP) -->
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="6dp"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/chipStatusAll"
+                        android:layout_width="wrap_content"
+                        android:layout_height="32dp"
+                        android:layout_marginEnd="6dp"
+                        android:background="@drawable/btn_3d_primary"
+                        android:paddingLeft="12dp"
+                        android:paddingRight="12dp"
+                        android:text="All Cars"
+                        android:textAllCaps="false"
+                        android:textColor="#FFFFFF"
+                        android:textSize="12sp" />
+
+                    <Button
+                        android:id="@+id/chipStatusInStock"
+                        android:layout_width="wrap_content"
+                        android:layout_height="32dp"
+                        android:layout_marginEnd="6dp"
+                        android:background="@drawable/btn_3d_chip"
+                        android:paddingLeft="12dp"
+                        android:paddingRight="12dp"
+                        android:text="Available Now"
+                        android:textAllCaps="false"
+                        android:textColor="#4ADE80"
+                        android:textSize="12sp" />
+
+                    <Button
+                        android:id="@+id/chipStatusComingSoon"
+                        android:layout_width="wrap_content"
+                        android:layout_height="32dp"
+                        android:layout_marginEnd="6dp"
+                        android:background="@drawable/btn_3d_chip"
+                        android:paddingLeft="12dp"
+                        android:paddingRight="12dp"
+                        android:text="Coming Soon"
+                        android:textAllCaps="false"
+                        android:textColor="#FBBF24"
+                        android:textSize="12sp" />
+
+                    <Button
+                        android:id="@+id/chipStatusRare"
+                        android:layout_width="wrap_content"
+                        android:layout_height="32dp"
+                        android:background="@drawable/btn_3d_chip"
+                        android:paddingLeft="12dp"
+                        android:paddingRight="12dp"
+                        android:text="Rare / VIP"
+                        android:textAllCaps="false"
+                        android:textColor="#F472B6"
+                        android:textSize="12sp" />
+                </LinearLayout>
+            </HorizontalScrollView>
 
             <!-- Store Filter Chips -->
             <HorizontalScrollView
@@ -126,66 +198,66 @@
                     <Button
                         android:id="@+id/chipAll"
                         android:layout_width="wrap_content"
-                        android:layout_height="34dp"
+                        android:layout_height="30dp"
                         android:layout_marginEnd="6dp"
                         android:background="@drawable/btn_3d_primary"
-                        android:paddingLeft="14dp"
-                        android:paddingRight="14dp"
-                        android:text="All"
+                        android:paddingLeft="12dp"
+                        android:paddingRight="12dp"
+                        android:text="All Stores"
                         android:textAllCaps="false"
                         android:textColor="#FFFFFF"
-                        android:textSize="12sp" />
+                        android:textSize="11sp" />
 
                     <Button
                         android:id="@+id/chipBlinkit"
                         android:layout_width="wrap_content"
-                        android:layout_height="34dp"
+                        android:layout_height="30dp"
                         android:layout_marginEnd="6dp"
                         android:background="@drawable/btn_3d_chip"
-                        android:paddingLeft="14dp"
-                        android:paddingRight="14dp"
+                        android:paddingLeft="12dp"
+                        android:paddingRight="12dp"
                         android:text="Blinkit"
                         android:textAllCaps="false"
                         android:textColor="#F8CB46"
-                        android:textSize="12sp" />
+                        android:textSize="11sp" />
+
+                    <Button
+                        android:id="@+id/chipFirstCry"
+                        android:layout_width="wrap_content"
+                        android:layout_height="30dp"
+                        android:layout_marginEnd="6dp"
+                        android:background="@drawable/btn_3d_chip"
+                        android:paddingLeft="12dp"
+                        android:paddingRight="12dp"
+                        android:text="FirstCry"
+                        android:textAllCaps="false"
+                        android:textColor="#C084FC"
+                        android:textSize="11sp" />
 
                     <Button
                         android:id="@+id/chipToycra"
                         android:layout_width="wrap_content"
-                        android:layout_height="34dp"
+                        android:layout_height="30dp"
                         android:layout_marginEnd="6dp"
                         android:background="@drawable/btn_3d_chip"
-                        android:paddingLeft="14dp"
-                        android:paddingRight="14dp"
+                        android:paddingLeft="12dp"
+                        android:paddingRight="12dp"
                         android:text="Toycra"
                         android:textAllCaps="false"
                         android:textColor="#00B4FF"
-                        android:textSize="12sp" />
+                        android:textSize="11sp" />
 
                     <Button
                         android:id="@+id/chipFuncorp"
                         android:layout_width="wrap_content"
-                        android:layout_height="34dp"
-                        android:layout_marginEnd="6dp"
+                        android:layout_height="30dp"
                         android:background="@drawable/btn_3d_chip"
-                        android:paddingLeft="14dp"
-                        android:paddingRight="14dp"
+                        android:paddingLeft="12dp"
+                        android:paddingRight="12dp"
                         android:text="Funcorp"
                         android:textAllCaps="false"
                         android:textColor="#FF5714"
-                        android:textSize="12sp" />
-
-                    <Button
-                        android:id="@+id/chipInStockOnly"
-                        android:layout_width="wrap_content"
-                        android:layout_height="34dp"
-                        android:background="@drawable/btn_3d_chip"
-                        android:paddingLeft="14dp"
-                        android:paddingRight="14dp"
-                        android:text="In Stock Only"
-                        android:textAllCaps="false"
-                        android:textColor="#4ADE80"
-                        android:textSize="12sp" />
+                        android:textSize="11sp" />
                 </LinearLayout>
             </HorizontalScrollView>
 
@@ -214,14 +286,14 @@
                         android:layout_gravity="center"
                         android:gravity="center"
                         android:padding="24dp"
-                        android:text="No cars loaded yet.\nPull down or tap 'Scan Now' to check Blinkit, Toycra &amp; Funcorp!"
+                        android:text="No cars match this filter yet.\nPull down or tap 'Scan Now'!"
                         android:textColor="#94A3B8"
                         android:textSize="14sp" />
                 </FrameLayout>
             </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
         </LinearLayout>
 
-        <!-- TAB 2: QUICK APPS HUB (INSTAMART, ZEPTO, KARZ & DOLLS, BIGBASKET, AMAZON) -->
+        <!-- TAB 2: QUICK APPS HUB (DIRECT NATIVE APP LAUNCHERS) -->
         <ScrollView
             android:id="@+id/viewStores"
             android:layout_width="match_parent"
@@ -238,7 +310,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:letterSpacing="0.14"
-                    android:text="QUICK COMMERCE &amp; COLLECTOR HUB"
+                    android:text="DIRECT APP LAUNCHPAD"
                     android:textColor="#FF5714"
                     android:textSize="11sp"
                     android:textStyle="bold" />
@@ -247,7 +319,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:paddingTop="4dp"
-                    android:text="Instant Store Checkers"
+                    android:text="Open Native Shopping Apps"
                     android:textColor="#F8FAFC"
                     android:textSize="22sp"
                     android:textStyle="bold" />
@@ -257,19 +329,61 @@
                     android:layout_height="wrap_content"
                     android:paddingTop="4dp"
                     android:paddingBottom="14dp"
-                    android:text="Instamart, Zepto &amp; BigBasket block silent background APIs with bot checks, so open them here in 1 tap via the built-in Radar Browser."
+                    android:text="Opens the installed Android app directly at Hot Wheels search (or falls back to the built-in Radar Browser if not installed)."
                     android:textColor="#94A3B8"
                     android:textSize="13sp" />
+
+                <!-- Blinkit App -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:background="@drawable/card_3d_highlight"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="14dp">
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Blinkit App"
+                            android:textColor="#F8CB46"
+                            android:textSize="16sp"
+                            android:textStyle="bold" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Opens native Blinkit app directly"
+                            android:textColor="#94A3B8"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                    <Button
+                        android:id="@+id/btnOpenBlinkitApp"
+                        android:layout_width="wrap_content"
+                        android:layout_height="38dp"
+                        android:background="@drawable/btn_3d_accent"
+                        android:paddingLeft="14dp"
+                        android:paddingRight="14dp"
+                        android:text="Open App ↗"
+                        android:textAllCaps="false"
+                        android:textColor="#FFFFFF"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
 
                 <!-- Swiggy Instamart -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="12dp"
-                    android:background="@drawable/card_3d_highlight"
+                    android:layout_marginBottom="10dp"
+                    android:background="@drawable/card_3d"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:padding="16dp">
+                    android:padding="14dp">
                     <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
@@ -285,21 +399,21 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="10-min grocery &amp; toy drops"
+                            android:text="Opens Swiggy app / Instamart directly"
                             android:textColor="#94A3B8"
                             android:textSize="12sp" />
                     </LinearLayout>
                     <Button
                         android:id="@+id/btnOpenInstamart"
                         android:layout_width="wrap_content"
-                        android:layout_height="40dp"
+                        android:layout_height="38dp"
                         android:background="@drawable/btn_3d_accent"
-                        android:paddingLeft="16dp"
-                        android:paddingRight="16dp"
-                        android:text="Browse ↗"
+                        android:paddingLeft="14dp"
+                        android:paddingRight="14dp"
+                        android:text="Open App ↗"
                         android:textAllCaps="false"
                         android:textColor="#FFFFFF"
-                        android:textSize="13sp"
+                        android:textSize="12sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
@@ -307,11 +421,11 @@
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="12dp"
+                    android:layout_marginBottom="10dp"
                     android:background="@drawable/card_3d"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:padding="16dp">
+                    android:padding="14dp">
                     <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
@@ -327,21 +441,147 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Fast Hot Wheels mainline &amp; 5-pack drops"
+                            android:text="Opens Zepto app directly"
                             android:textColor="#94A3B8"
                             android:textSize="12sp" />
                     </LinearLayout>
                     <Button
                         android:id="@+id/btnOpenZepto"
                         android:layout_width="wrap_content"
-                        android:layout_height="40dp"
+                        android:layout_height="38dp"
                         android:background="@drawable/btn_3d_primary"
-                        android:paddingLeft="16dp"
-                        android:paddingRight="16dp"
-                        android:text="Browse ↗"
+                        android:paddingLeft="14dp"
+                        android:paddingRight="14dp"
+                        android:text="Open App ↗"
                         android:textAllCaps="false"
                         android:textColor="#FFFFFF"
-                        android:textSize="13sp"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- FirstCry -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:background="@drawable/card_3d"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="14dp">
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="FirstCry"
+                            android:textColor="#C084FC"
+                            android:textSize="16sp"
+                            android:textStyle="bold" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Opens FirstCry app directly"
+                            android:textColor="#94A3B8"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                    <Button
+                        android:id="@+id/btnOpenFirstCryApp"
+                        android:layout_width="wrap_content"
+                        android:layout_height="38dp"
+                        android:background="@drawable/btn_3d_chip"
+                        android:paddingLeft="14dp"
+                        android:paddingRight="14dp"
+                        android:text="Open App ↗"
+                        android:textAllCaps="false"
+                        android:textColor="#C084FC"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- BigBasket -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:background="@drawable/card_3d"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="14dp">
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="BigBasket"
+                            android:textColor="#F8FAFC"
+                            android:textSize="16sp"
+                            android:textStyle="bold" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Opens BigBasket app directly"
+                            android:textColor="#94A3B8"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                    <Button
+                        android:id="@+id/btnOpenBigBasket"
+                        android:layout_width="wrap_content"
+                        android:layout_height="38dp"
+                        android:background="@drawable/btn_3d_chip"
+                        android:paddingLeft="14dp"
+                        android:paddingRight="14dp"
+                        android:text="Open App ↗"
+                        android:textAllCaps="false"
+                        android:textColor="#4ADE80"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- Amazon India -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:background="@drawable/card_3d"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="14dp">
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Amazon India"
+                            android:textColor="#F8FAFC"
+                            android:textSize="16sp"
+                            android:textStyle="bold" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Opens Amazon Shopping app directly"
+                            android:textColor="#94A3B8"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                    <Button
+                        android:id="@+id/btnOpenAmazon"
+                        android:layout_width="wrap_content"
+                        android:layout_height="38dp"
+                        android:background="@drawable/btn_3d_chip"
+                        android:paddingLeft="14dp"
+                        android:paddingRight="14dp"
+                        android:text="Open App ↗"
+                        android:textAllCaps="false"
+                        android:textColor="#38BDF8"
+                        android:textSize="12sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
@@ -349,11 +589,11 @@
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="12dp"
+                    android:layout_marginBottom="10dp"
                     android:background="@drawable/card_3d"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:padding="16dp">
+                    android:padding="14dp">
                     <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
@@ -376,98 +616,14 @@
                     <Button
                         android:id="@+id/btnOpenKnd"
                         android:layout_width="wrap_content"
-                        android:layout_height="40dp"
+                        android:layout_height="38dp"
                         android:background="@drawable/btn_3d_chip"
-                        android:paddingLeft="16dp"
-                        android:paddingRight="16dp"
+                        android:paddingLeft="14dp"
+                        android:paddingRight="14dp"
                         android:text="Browse ↗"
                         android:textAllCaps="false"
                         android:textColor="#FFB800"
-                        android:textSize="13sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <!-- BigBasket -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="12dp"
-                    android:background="@drawable/card_3d"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:padding="16dp">
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="BigBasket"
-                            android:textColor="#F8FAFC"
-                            android:textSize="16sp"
-                            android:textStyle="bold" />
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="BB Now instant Hot Wheels search"
-                            android:textColor="#94A3B8"
-                            android:textSize="12sp" />
-                    </LinearLayout>
-                    <Button
-                        android:id="@+id/btnOpenBigBasket"
-                        android:layout_width="wrap_content"
-                        android:layout_height="40dp"
-                        android:background="@drawable/btn_3d_chip"
-                        android:paddingLeft="16dp"
-                        android:paddingRight="16dp"
-                        android:text="Browse ↗"
-                        android:textAllCaps="false"
-                        android:textColor="#4ADE80"
-                        android:textSize="13sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <!-- Amazon India -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="12dp"
-                    android:background="@drawable/card_3d"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:padding="16dp">
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Amazon India"
-                            android:textColor="#F8FAFC"
-                            android:textSize="16sp"
-                            android:textStyle="bold" />
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="5-packs, track sets &amp; MRP drops"
-                            android:textColor="#94A3B8"
-                            android:textSize="12sp" />
-                    </LinearLayout>
-                    <Button
-                        android:id="@+id/btnOpenAmazon"
-                        android:layout_width="wrap_content"
-                        android:layout_height="40dp"
-                        android:background="@drawable/btn_3d_chip"
-                        android:paddingLeft="16dp"
-                        android:paddingRight="16dp"
-                        android:text="Browse ↗"
-                        android:textAllCaps="false"
-                        android:textColor="#38BDF8"
-                        android:textSize="13sp"
+                        android:textSize="12sp"
                         android:textStyle="bold" />
                 </LinearLayout>
             </LinearLayout>
@@ -486,12 +642,12 @@
                 android:orientation="vertical"
                 android:padding="16dp">
 
-                <!-- Auto-Scan Stores Card -->
+                <!-- Location & Saved Address Card -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="14dp"
-                    android:background="@drawable/card_3d"
+                    android:background="@drawable/card_3d_highlight"
                     android:orientation="vertical"
                     android:padding="16dp">
 
@@ -499,50 +655,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:paddingBottom="8dp"
-                        android:text="Auto-Track Stores"
-                        android:textColor="#F8FAFC"
-                        android:textSize="16sp"
-                        android:textStyle="bold" />
-
-                    <CheckBox
-                        android:id="@+id/cbStoreBlinkit"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="Blinkit (10-min delivery at your coordinates)"
-                        android:textColor="#F8CB46"
-                        android:textSize="13sp" />
-
-                    <CheckBox
-                        android:id="@+id/cbStoreToycra"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="Toycra (Pan-India Hot Wheels drops)"
-                        android:textColor="#00B4FF"
-                        android:textSize="13sp" />
-
-                    <CheckBox
-                        android:id="@+id/cbStoreFuncorp"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="Funcorp (Collector premiums &amp; mainlines)"
-                        android:textColor="#FF5714"
-                        android:textSize="13sp" />
-                </LinearLayout>
-
-                <!-- Location & Interval Card -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="14dp"
-                    android:background="@drawable/card_3d"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:paddingBottom="10dp"
-                        android:text="Location &amp; Refresh Schedule"
+                        android:text="Your Saved Location &amp; PIN"
                         android:textColor="#F8FAFC"
                         android:textSize="16sp"
                         android:textStyle="bold" />
@@ -551,95 +664,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:paddingBottom="4dp"
-                        android:text="Address Name"
-                        android:textColor="#CBD5E1"
-                        android:textSize="12sp" />
-                    <EditText
-                        android:id="@+id/etAddressName"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:background="@drawable/input_3d"
-                        android:hint="Home"
-                        android:inputType="text"
-                        android:textColor="#F8FAFC"
-                        android:textColorHint="#64748B"
-                        android:textSize="14sp" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:paddingTop="10dp">
-
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:orientation="vertical"
-                            android:paddingEnd="6dp">
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:paddingBottom="4dp"
-                                android:text="Latitude"
-                                android:textColor="#CBD5E1"
-                                android:textSize="12sp" />
-                            <EditText
-                                android:id="@+id/etLat"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:background="@drawable/input_3d"
-                                android:hint="28.6139"
-                                android:inputType="numberDecimal|numberSigned"
-                                android:textColor="#F8FAFC"
-                                android:textColorHint="#64748B"
-                                android:textSize="14sp" />
-                        </LinearLayout>
-
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:orientation="vertical"
-                            android:paddingStart="6dp">
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:paddingBottom="4dp"
-                                android:text="Longitude"
-                                android:textColor="#CBD5E1"
-                                android:textSize="12sp" />
-                            <EditText
-                                android:id="@+id/etLon"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:background="@drawable/input_3d"
-                                android:hint="77.2090"
-                                android:inputType="numberDecimal|numberSigned"
-                                android:textColor="#F8FAFC"
-                                android:textColorHint="#64748B"
-                                android:textSize="14sp" />
-                        </LinearLayout>
-                    </LinearLayout>
-
-                    <Button
-                        android:id="@+id/btnUseGps"
-                        android:layout_width="match_parent"
-                        android:layout_height="42dp"
-                        android:layout_marginTop="10dp"
-                        android:background="@drawable/btn_3d_chip"
-                        android:text="Use Current GPS Location"
-                        android:textAllCaps="false"
-                        android:textColor="#38BDF8"
-                        android:textSize="13sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:paddingTop="12dp"
-                        android:paddingBottom="4dp"
-                        android:text="Refresh Interval (minutes, min 15)"
+                        android:text="Search Area / Address / PIN Code"
                         android:textColor="#CBD5E1"
                         android:textSize="12sp" />
 
@@ -649,47 +674,254 @@
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
                         <EditText
-                            android:id="@+id/etInterval"
+                            android:id="@+id/etAddressSearch"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_marginEnd="6dp"
                             android:layout_weight="1"
                             android:background="@drawable/input_3d"
-                            android:hint="30"
-                            android:inputType="number"
+                            android:hint="e.g. Indiranagar or 560001"
+                            android:inputType="text"
                             android:textColor="#F8FAFC"
                             android:textColorHint="#64748B"
-                            android:textSize="14sp" />
+                            android:textSize="13sp" />
                         <Button
-                            android:id="@+id/btn15m"
-                            android:layout_width="52dp"
-                            android:layout_height="40dp"
-                            android:layout_marginEnd="4dp"
-                            android:background="@drawable/btn_3d_chip"
-                            android:text="15m"
+                            android:id="@+id/btnFindAddress"
+                            android:layout_width="wrap_content"
+                            android:layout_height="42dp"
+                            android:background="@drawable/btn_3d_primary"
+                            android:paddingLeft="12dp"
+                            android:paddingRight="12dp"
+                            android:text="Find"
                             android:textAllCaps="false"
-                            android:textColor="#E2E8F0"
-                            android:textSize="12sp" />
-                        <Button
-                            android:id="@+id/btn30m"
-                            android:layout_width="52dp"
-                            android:layout_height="40dp"
-                            android:layout_marginEnd="4dp"
-                            android:background="@drawable/btn_3d_chip"
-                            android:text="30m"
-                            android:textAllCaps="false"
-                            android:textColor="#E2E8F0"
-                            android:textSize="12sp" />
-                        <Button
-                            android:id="@+id/btn60m"
-                            android:layout_width="52dp"
-                            android:layout_height="40dp"
-                            android:background="@drawable/btn_3d_chip"
-                            android:text="60m"
-                            android:textAllCaps="false"
-                            android:textColor="#E2E8F0"
-                            android:textSize="12sp" />
+                            android:textColor="#FFFFFF"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
                     </LinearLayout>
+
+                    <Button
+                        android:id="@+id/btnUseGps"
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:layout_marginTop="10dp"
+                        android:background="@drawable/btn_3d_chip"
+                        android:text="Use Live GPS Location (Auto-fill Coords &amp; PIN)"
+                        android:textAllCaps="false"
+                        android:textColor="#38BDF8"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:paddingTop="10dp">
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1.2"
+                            android:orientation="vertical"
+                            android:paddingEnd="6dp">
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:paddingBottom="4dp"
+                                android:text="Address Label"
+                                android:textColor="#CBD5E1"
+                                android:textSize="11sp" />
+                            <EditText
+                                android:id="@+id/etAddressName"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:background="@drawable/input_3d"
+                                android:hint="Home"
+                                android:inputType="text"
+                                android:textColor="#F8FAFC"
+                                android:textColorHint="#64748B"
+                                android:textSize="13sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="0.8"
+                            android:orientation="vertical"
+                            android:paddingStart="6dp">
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:paddingBottom="4dp"
+                                android:text="PIN Code"
+                                android:textColor="#CBD5E1"
+                                android:textSize="11sp" />
+                            <EditText
+                                android:id="@+id/etPincode"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:background="@drawable/input_3d"
+                                android:hint="110001"
+                                android:inputType="number"
+                                android:textColor="#F8FAFC"
+                                android:textColorHint="#64748B"
+                                android:textSize="13sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:paddingTop="8dp">
+                        <EditText
+                            android:id="@+id/etLat"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/input_3d"
+                            android:hint="Lat (28.6139)"
+                            android:inputType="numberDecimal|numberSigned"
+                            android:textColor="#F8FAFC"
+                            android:textColorHint="#64748B"
+                            android:textSize="13sp" />
+                        <EditText
+                            android:id="@+id/etLon"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/input_3d"
+                            android:hint="Lon (77.2090)"
+                            android:inputType="numberDecimal|numberSigned"
+                            android:textColor="#F8FAFC"
+                            android:textColorHint="#64748B"
+                            android:textSize="13sp" />
+                    </LinearLayout>
+
+                    <CheckBox
+                        android:id="@+id/cbLocalOnly"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:paddingTop="8dp"
+                        android:text="Local Location Stock Only (Blinkit coords + FirstCry PIN)"
+                        android:textColor="#4ADE80"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <!-- Selectable Refresh Timer Card (NO typing!) -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="14dp"
+                    android:background="@drawable/card_3d"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:paddingBottom="4dp"
+                        android:text="Select Refresh Timer"
+                        android:textColor="#F8FAFC"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvTimerModeHint"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:paddingBottom="10dp"
+                        android:text="1m–10m: Live Race Service • 15m–60m: Eco Mode (0 MB idle)"
+                        android:textColor="#94A3B8"
+                        android:textSize="12sp" />
+
+                    <HorizontalScrollView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:scrollbars="none">
+
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+
+                            <Button
+                                android:id="@+id/btnTimer1m"
+                                android:layout_width="52dp"
+                                android:layout_height="40dp"
+                                android:layout_marginEnd="6dp"
+                                android:background="@drawable/btn_3d_chip"
+                                android:text="1m"
+                                android:textAllCaps="false"
+                                android:textColor="#F8FAFC"
+                                android:textSize="12sp" />
+
+                            <Button
+                                android:id="@+id/btnTimer2m"
+                                android:layout_width="52dp"
+                                android:layout_height="40dp"
+                                android:layout_marginEnd="6dp"
+                                android:background="@drawable/btn_3d_chip"
+                                android:text="2m"
+                                android:textAllCaps="false"
+                                android:textColor="#F8FAFC"
+                                android:textSize="12sp" />
+
+                            <Button
+                                android:id="@+id/btnTimer5m"
+                                android:layout_width="52dp"
+                                android:layout_height="40dp"
+                                android:layout_marginEnd="6dp"
+                                android:background="@drawable/btn_3d_chip"
+                                android:text="5m"
+                                android:textAllCaps="false"
+                                android:textColor="#F8FAFC"
+                                android:textSize="12sp" />
+
+                            <Button
+                                android:id="@+id/btnTimer10m"
+                                android:layout_width="54dp"
+                                android:layout_height="40dp"
+                                android:layout_marginEnd="6dp"
+                                android:background="@drawable/btn_3d_chip"
+                                android:text="10m"
+                                android:textAllCaps="false"
+                                android:textColor="#F8FAFC"
+                                android:textSize="12sp" />
+
+                            <Button
+                                android:id="@+id/btnTimer15m"
+                                android:layout_width="54dp"
+                                android:layout_height="40dp"
+                                android:layout_marginEnd="6dp"
+                                android:background="@drawable/btn_3d_chip"
+                                android:text="15m"
+                                android:textAllCaps="false"
+                                android:textColor="#F8FAFC"
+                                android:textSize="12sp" />
+
+                            <Button
+                                android:id="@+id/btnTimer30m"
+                                android:layout_width="54dp"
+                                android:layout_height="40dp"
+                                android:layout_marginEnd="6dp"
+                                android:background="@drawable/btn_3d_chip"
+                                android:text="30m"
+                                android:textAllCaps="false"
+                                android:textColor="#F8FAFC"
+                                android:textSize="12sp" />
+
+                            <Button
+                                android:id="@+id/btnTimer60m"
+                                android:layout_width="54dp"
+                                android:layout_height="40dp"
+                                android:background="@drawable/btn_3d_chip"
+                                android:text="60m"
+                                android:textAllCaps="false"
+                                android:textColor="#F8FAFC"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+                    </HorizontalScrollView>
 
                     <CheckBox
                         android:id="@+id/cbActiveHours"
@@ -716,7 +948,7 @@
                             android:inputType="number"
                             android:textColor="#F8FAFC"
                             android:textColorHint="#64748B"
-                            android:textSize="14sp" />
+                            android:textSize="13sp" />
                         <EditText
                             android:id="@+id/etEndHour"
                             android:layout_width="0dp"
@@ -728,11 +960,11 @@
                             android:inputType="number"
                             android:textColor="#F8FAFC"
                             android:textColorHint="#64748B"
-                            android:textSize="14sp" />
+                            android:textSize="13sp" />
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- Price Filters & Telegram Card -->
+                <!-- Auto-Scan Stores Card -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -744,8 +976,59 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:paddingBottom="10dp"
-                        android:text="Filters &amp; Telegram Alerts"
+                        android:paddingBottom="6dp"
+                        android:text="Auto-Track Stores"
+                        android:textColor="#F8FAFC"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <CheckBox
+                        android:id="@+id/cbStoreBlinkit"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Blinkit (Local coords + Coming Soon alerts)"
+                        android:textColor="#F8CB46"
+                        android:textSize="13sp" />
+
+                    <CheckBox
+                        android:id="@+id/cbStoreFirstCry"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="FirstCry (PIN code + F1 / Premium drops)"
+                        android:textColor="#C084FC"
+                        android:textSize="13sp" />
+
+                    <CheckBox
+                        android:id="@+id/cbStoreToycra"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Toycra (Pan-India store)"
+                        android:textColor="#00B4FF"
+                        android:textSize="13sp" />
+
+                    <CheckBox
+                        android:id="@+id/cbStoreFuncorp"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Funcorp (Pan-India store)"
+                        android:textColor="#FF5714"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <!-- Rare, Specific Priority Cars & Telegram Card -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="14dp"
+                    android:background="@drawable/card_3d"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:paddingBottom="8dp"
+                        android:text="Rare, Priority Cars &amp; Telegram"
                         android:textColor="#F8FAFC"
                         android:textSize="16sp"
                         android:textStyle="bold" />
@@ -753,6 +1036,35 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:paddingBottom="4dp"
+                        android:text="Specific Priority Cars (VIP Alerts First!)"
+                        android:textColor="#F472B6"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                    <EditText
+                        android:id="@+id/etPriorityKeywords"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/input_3d"
+                        android:hint="e.g. ferrari, skyline, porsche, f1, rx-7"
+                        android:inputType="text"
+                        android:textColor="#F8FAFC"
+                        android:textColorHint="#64748B"
+                        android:textSize="13sp" />
+
+                    <CheckBox
+                        android:id="@+id/cbAutoRare"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:paddingTop="6dp"
+                        android:text="Auto-Detect Rare Castings (STH, Chase, F1, JDM, Boulevard)"
+                        android:textColor="#F8FAFC"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:paddingTop="8dp"
                         android:paddingBottom="4dp"
                         android:text="Max Price in INR (optional)"
                         android:textColor="#CBD5E1"
@@ -766,26 +1078,7 @@
                         android:inputType="numberDecimal"
                         android:textColor="#F8FAFC"
                         android:textColorHint="#64748B"
-                        android:textSize="14sp" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:paddingTop="10dp"
-                        android:paddingBottom="4dp"
-                        android:text="Keywords Filter (optional, comma-separated)"
-                        android:textColor="#CBD5E1"
-                        android:textSize="12sp" />
-                    <EditText
-                        android:id="@+id/etKeywords"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:background="@drawable/input_3d"
-                        android:hint="e.g. rx-7, porsche, skyline"
-                        android:inputType="text"
-                        android:textColor="#F8FAFC"
-                        android:textColorHint="#64748B"
-                        android:textSize="14sp" />
+                        android:textSize="13sp" />
 
                     <TextView
                         android:layout_width="match_parent"
@@ -804,12 +1097,12 @@
                         android:inputType="text"
                         android:textColor="#F8FAFC"
                         android:textColorHint="#64748B"
-                        android:textSize="14sp" />
+                        android:textSize="13sp" />
 
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:paddingTop="10dp"
+                        android:paddingTop="8dp"
                         android:paddingBottom="4dp"
                         android:text="Telegram Chat ID"
                         android:textColor="#CBD5E1"
@@ -823,22 +1116,22 @@
                         android:inputType="text"
                         android:textColor="#F8FAFC"
                         android:textColorHint="#64748B"
-                        android:textSize="14sp" />
+                        android:textSize="13sp" />
 
                     <Button
                         android:id="@+id/btnTestTelegram"
                         android:layout_width="match_parent"
-                        android:layout_height="44dp"
+                        android:layout_height="42dp"
                         android:layout_marginTop="12dp"
                         android:background="@drawable/btn_3d_chip"
                         android:text="Test Telegram Connection"
                         android:textAllCaps="false"
                         android:textColor="#38BDF8"
-                        android:textSize="14sp"
+                        android:textSize="13sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
-                <!-- Schedule Buttons -->
+                <!-- Schedule Action Buttons -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -880,7 +1173,7 @@
         android:id="@+id/bottomNav"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="#0F1422"
+        android:background="#0D121F"
         app:itemIconTint="#FF5714"
         app:itemTextColor="#F8FAFC"
         app:menu="@menu/bottom_nav_menu" />

@@ -4,8 +4,34 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
+enum class StockStatus {
+    IN_STOCK,
+    COMING_SOON,
+    OUT_OF_STOCK,
+}
+
+data class StoreProduct(
+    val store: String,
+    val id: String,
+    val name: String,
+    val brand: String,
+    val price: Double,
+    val status: StockStatus,
+    val imageUrl: String,
+    val buyUrl: String,
+    val deepLinkUrl: String = "",
+    val packageName: String = "",
+    val isRare: Boolean = false,
+    val isPriorityMatch: Boolean = false,
+    val isLocalStore: Boolean = true,
+) {
+    val inStock: Boolean get() = status == StockStatus.IN_STOCK
+    val isComingSoon: Boolean get() = status == StockStatus.COMING_SOON
+}
+
 data class AppConfig(
     val addressName: String,
+    val pincode: String,
     val lat: Double,
     val lon: Double,
     val intervalMinutes: Long,
@@ -13,17 +39,20 @@ data class AppConfig(
     val startHour: Int,
     val endHour: Int,
     val maxPrice: Double?,
-    val keywords: List<String>,
+    val priorityKeywords: List<String>,
+    val autoDetectRare: Boolean,
+    val localOnlyMode: Boolean,
     val telegramBotToken: String,
     val telegramChatId: String,
     val scheduleEnabled: Boolean,
     val enableBlinkit: Boolean,
+    val enableFirstCry: Boolean,
     val enableToycra: Boolean,
     val enableFuncorp: Boolean,
 )
 
 data class ProductState(
-    val inStock: Boolean,
+    val status: StockStatus,
     val lastPrice: Double,
     val lowestPrice: Double,
 )
@@ -34,27 +63,31 @@ class ConfigStore(context: Context) {
 
     fun loadConfig(): AppConfig {
         val maxPriceStr = prefs.getString("max_price", "")?.trim().orEmpty()
-        val keywordsRaw = prefs.getString("keywords", "")?.trim().orEmpty()
-        val keywords = if (keywordsRaw.isEmpty()) {
+        val kwRaw = prefs.getString("priority_keywords", "")?.trim().orEmpty()
+        val keywords = if (kwRaw.isEmpty()) {
             emptyList()
         } else {
-            keywordsRaw.split(",").map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+            kwRaw.split(",").map { it.trim().lowercase() }.filter { it.isNotEmpty() }
         }
 
         return AppConfig(
-            addressName = prefs.getString("address_name", "Home") ?: "Home",
+            addressName = prefs.getString("address_name", "Home (Delhi)") ?: "Home (Delhi)",
+            pincode = prefs.getString("pincode", "110001")?.trim().orEmpty(),
             lat = prefs.getString("lat", "28.6139")?.toDoubleOrNull() ?: 28.6139,
             lon = prefs.getString("lon", "77.2090")?.toDoubleOrNull() ?: 77.2090,
-            intervalMinutes = prefs.getLong("interval_minutes", 30L).coerceAtLeast(15L),
+            intervalMinutes = prefs.getLong("interval_minutes", 5L).coerceAtLeast(1L),
             activeHoursEnabled = prefs.getBoolean("active_hours_enabled", true),
             startHour = prefs.getInt("start_hour", 7).coerceIn(0, 23),
             endHour = prefs.getInt("end_hour", 23).coerceIn(0, 23),
             maxPrice = maxPriceStr.toDoubleOrNull(),
-            keywords = keywords,
+            priorityKeywords = keywords,
+            autoDetectRare = prefs.getBoolean("auto_detect_rare", true),
+            localOnlyMode = prefs.getBoolean("local_only_mode", false),
             telegramBotToken = prefs.getString("telegram_bot_token", "")?.trim().orEmpty(),
             telegramChatId = prefs.getString("telegram_chat_id", "")?.trim().orEmpty(),
             scheduleEnabled = prefs.getBoolean("schedule_enabled", false),
             enableBlinkit = prefs.getBoolean("enable_blinkit", true),
+            enableFirstCry = prefs.getBoolean("enable_firstcry", true),
             enableToycra = prefs.getBoolean("enable_toycra", true),
             enableFuncorp = prefs.getBoolean("enable_funcorp", true),
         )
@@ -62,6 +95,7 @@ class ConfigStore(context: Context) {
 
     fun saveConfig(
         addressName: String,
+        pincode: String,
         lat: String,
         lon: String,
         intervalMinutes: Long,
@@ -69,28 +103,35 @@ class ConfigStore(context: Context) {
         startHour: Int,
         endHour: Int,
         maxPrice: String,
-        keywords: String,
+        priorityKeywords: String,
+        autoDetectRare: Boolean,
+        localOnlyMode: Boolean,
         telegramBotToken: String,
         telegramChatId: String,
         scheduleEnabled: Boolean,
         enableBlinkit: Boolean,
+        enableFirstCry: Boolean,
         enableToycra: Boolean,
         enableFuncorp: Boolean,
     ) {
         prefs.edit()
-            .putString("address_name", addressName.trim().ifEmpty { "Home" })
+            .putString("address_name", addressName.trim().ifEmpty { "Saved Location" })
+            .putString("pincode", pincode.trim())
             .putString("lat", lat.trim())
             .putString("lon", lon.trim())
-            .putLong("interval_minutes", intervalMinutes.coerceAtLeast(15L))
+            .putLong("interval_minutes", intervalMinutes.coerceAtLeast(1L))
             .putBoolean("active_hours_enabled", activeHoursEnabled)
             .putInt("start_hour", startHour.coerceIn(0, 23))
             .putInt("end_hour", endHour.coerceIn(0, 23))
             .putString("max_price", maxPrice.trim())
-            .putString("keywords", keywords.trim())
+            .putString("priority_keywords", priorityKeywords.trim())
+            .putBoolean("auto_detect_rare", autoDetectRare)
+            .putBoolean("local_only_mode", localOnlyMode)
             .putString("telegram_bot_token", telegramBotToken.trim())
             .putString("telegram_chat_id", telegramChatId.trim())
             .putBoolean("schedule_enabled", scheduleEnabled)
             .putBoolean("enable_blinkit", enableBlinkit)
+            .putBoolean("enable_firstcry", enableFirstCry)
             .putBoolean("enable_toycra", enableToycra)
             .putBoolean("enable_funcorp", enableFuncorp)
             .apply()
@@ -119,9 +160,14 @@ class ConfigStore(context: Context) {
                     .put("name", p.name)
                     .put("brand", p.brand)
                     .put("price", p.price)
-                    .put("in_stock", p.inStock)
+                    .put("status", p.status.name)
                     .put("image_url", p.imageUrl)
-                    .put("buy_url", p.buyUrl),
+                    .put("buy_url", p.buyUrl)
+                    .put("deep_link_url", p.deepLinkUrl)
+                    .put("package_name", p.packageName)
+                    .put("is_rare", p.isRare)
+                    .put("is_priority", p.isPriorityMatch)
+                    .put("is_local", p.isLocalStore),
             )
         }
         prefs.edit().putString("last_products_json", arr.toString()).apply()
@@ -134,6 +180,12 @@ class ConfigStore(context: Context) {
             val list = mutableListOf<StoreProduct>()
             for (i in 0 until arr.length()) {
                 val obj = arr.getJSONObject(i)
+                val statusName = obj.optString("status", StockStatus.OUT_OF_STOCK.name)
+                val parsedStatus = try {
+                    StockStatus.valueOf(statusName)
+                } catch (_: Exception) {
+                    if (obj.optBoolean("in_stock", false)) StockStatus.IN_STOCK else StockStatus.OUT_OF_STOCK
+                }
                 list.add(
                     StoreProduct(
                         store = obj.optString("store", "Blinkit"),
@@ -141,9 +193,14 @@ class ConfigStore(context: Context) {
                         name = obj.getString("name"),
                         brand = obj.optString("brand", "Hot Wheels"),
                         price = obj.getDouble("price"),
-                        inStock = obj.getBoolean("in_stock"),
+                        status = parsedStatus,
                         imageUrl = obj.optString("image_url", ""),
                         buyUrl = obj.optString("buy_url", "https://blinkit.com/s/?q=hot%20wheels"),
+                        deepLinkUrl = obj.optString("deep_link_url", ""),
+                        packageName = obj.optString("package_name", ""),
+                        isRare = obj.optBoolean("is_rare", false),
+                        isPriorityMatch = obj.optBoolean("is_priority", false),
+                        isLocalStore = obj.optBoolean("is_local", true),
                     ),
                 )
             }
@@ -157,8 +214,14 @@ class ConfigStore(context: Context) {
         val raw = statePrefs.getString(stateKey, null) ?: return null
         return try {
             val obj = JSONObject(raw)
+            val statusStr = obj.optString("status", "")
+            val status = if (statusStr.isNotEmpty()) {
+                StockStatus.valueOf(statusStr)
+            } else {
+                if (obj.optBoolean("in_stock", false)) StockStatus.IN_STOCK else StockStatus.OUT_OF_STOCK
+            }
             ProductState(
-                inStock = obj.getBoolean("in_stock"),
+                status = status,
                 lastPrice = obj.getDouble("last_price"),
                 lowestPrice = obj.getDouble("lowest_price"),
             )
@@ -169,7 +232,7 @@ class ConfigStore(context: Context) {
 
     fun putProductState(stateKey: String, state: ProductState) {
         val obj = JSONObject()
-            .put("in_stock", state.inStock)
+            .put("status", state.status.name)
             .put("last_price", state.lastPrice)
             .put("lowest_price", state.lowestPrice)
         statePrefs.edit().putString(stateKey, obj.toString()).apply()

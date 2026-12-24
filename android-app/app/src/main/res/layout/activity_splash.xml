@@ -2,7 +2,7 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_splash_flame">
+    android:background="@drawable/bg_race_track">
 
     <LinearLayout
         android:id="@+id/llSplashContent"
@@ -11,20 +11,20 @@
         android:layout_gravity="center"
         android:gravity="center"
         android:orientation="vertical"
-        android:padding="32dp">
+        android:padding="28dp">
 
         <ImageView
-            android:layout_width="96dp"
-            android:layout_height="96dp"
+            android:layout_width="160dp"
+            android:layout_height="110dp"
             android:background="@drawable/card_3d_highlight"
-            android:padding="20dp"
-            android:src="@drawable/ic_car_placeholder" />
+            android:padding="14dp"
+            android:src="@drawable/ic_racecar_hero" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:letterSpacing="0.16"
+            android:letterSpacing="0.18"
             android:text="HOT WHEELS"
             android:textColor="#FF5714"
             android:textSize="14sp"
@@ -34,9 +34,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="DROP RADAR"
+            android:text="RACE DROP RADAR"
             android:textColor="#F8FAFC"
-            android:textSize="32sp"
+            android:textSize="30sp"
             android:textStyle="bold" />
 
         <TextView
@@ -44,9 +44,9 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:gravity="center"
-            android:text="BLINKIT  •  TOYCRA  •  FUNCORP\nINSTAMART  •  ZEPTO  •  KARZ &amp; DOLLS"
+            android:text="BLINKIT  •  FIRSTCRY  •  TOYCRA  •  FUNCORP\nINSTAMART  •  ZEPTO  •  COMING SOON ALERTS"
             android:textColor="#94A3B8"
-            android:textSize="12sp" />
+            android:textSize="11sp" />
     </LinearLayout>
 
 </FrameLayout>

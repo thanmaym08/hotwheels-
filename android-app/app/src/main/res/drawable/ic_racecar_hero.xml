@@ -1,0 +1,42 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="140dp"
+    android:height="90dp"
+    android:viewportWidth="140"
+    android:viewportHeight="90">
+    <!-- Flames -->
+    <path
+        android:fillColor="#FF5714"
+        android:pathData="M8,52 C18,34 36,24 62,24 L48,38 C32,38 22,45 14,56 Z" />
+    <path
+        android:fillColor="#FFB800"
+        android:pathData="M14,58 C24,45 38,38 56,38 L46,48 C34,48 25,53 18,62 Z" />
+    <!-- Supercar body -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M22,58 L32,45 L56,39 L86,39 L106,49 L126,53 L128,62 L122,67 L110,67 C110,61 105,56 99,56 C93,56 88,61 88,67 L52,67 C52,61 47,56 41,56 C35,56 30,61 30,67 L22,67 Z" />
+    <!-- Spoiler -->
+    <path
+        android:fillColor="#FF5714"
+        android:pathData="M18,41 L32,41 L30,48 L20,48 Z" />
+    <!-- Glass canopy -->
+    <path
+        android:fillColor="#00B4FF"
+        android:pathData="M56,42 L82,42 L95,50 L49,50 Z" />
+    <!-- Racing stripe -->
+    <path
+        android:fillColor="#FF5714"
+        android:pathData="M34,54 L124,57 L124,60 L34,57 Z" />
+    <!-- Wheels -->
+    <path
+        android:fillColor="#0B0F1A"
+        android:pathData="M41,57 A9,9 0 1,0 41,75 A9,9 0 1,0 41,57 Z" />
+    <path
+        android:fillColor="#FFB800"
+        android:pathData="M41,62 A4,4 0 1,0 41,70 A4,4 0 1,0 41,62 Z" />
+    <path
+        android:fillColor="#0B0F1A"
+        android:pathData="M99,57 A9,9 0 1,0 99,75 A9,9 0 1,0 99,57 Z" />
+    <path
+        android:fillColor="#FFB800"
+        android:pathData="M99,62 A4,4 0 1,0 99,70 A4,4 0 1,0 99,62 Z" />
+</vector>
