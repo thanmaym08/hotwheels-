@@ -1,6 +1,7 @@
 package com.hotwheels.alert
 
 import android.content.Context
+import org.json.JSONArray
 import org.json.JSONObject
 
 data class AppConfig(
@@ -16,6 +17,9 @@ data class AppConfig(
     val telegramBotToken: String,
     val telegramChatId: String,
     val scheduleEnabled: Boolean,
+    val enableBlinkit: Boolean,
+    val enableToycra: Boolean,
+    val enableFuncorp: Boolean,
 )
 
 data class ProductState(
@@ -50,6 +54,9 @@ class ConfigStore(context: Context) {
             telegramBotToken = prefs.getString("telegram_bot_token", "")?.trim().orEmpty(),
             telegramChatId = prefs.getString("telegram_chat_id", "")?.trim().orEmpty(),
             scheduleEnabled = prefs.getBoolean("schedule_enabled", false),
+            enableBlinkit = prefs.getBoolean("enable_blinkit", true),
+            enableToycra = prefs.getBoolean("enable_toycra", true),
+            enableFuncorp = prefs.getBoolean("enable_funcorp", true),
         )
     }
 
@@ -66,6 +73,9 @@ class ConfigStore(context: Context) {
         telegramBotToken: String,
         telegramChatId: String,
         scheduleEnabled: Boolean,
+        enableBlinkit: Boolean,
+        enableToycra: Boolean,
+        enableFuncorp: Boolean,
     ) {
         prefs.edit()
             .putString("address_name", addressName.trim().ifEmpty { "Home" })
@@ -80,6 +90,9 @@ class ConfigStore(context: Context) {
             .putString("telegram_bot_token", telegramBotToken.trim())
             .putString("telegram_chat_id", telegramChatId.trim())
             .putBoolean("schedule_enabled", scheduleEnabled)
+            .putBoolean("enable_blinkit", enableBlinkit)
+            .putBoolean("enable_toycra", enableToycra)
+            .putBoolean("enable_funcorp", enableFuncorp)
             .apply()
     }
 
@@ -92,38 +105,45 @@ class ConfigStore(context: Context) {
     }
 
     fun getLastStatus(): String {
-        return prefs.getString("last_status", "Not run yet.") ?: "Not run yet."
+        return prefs.getString("last_status", "Tap 'Scan Now' to hunt Hot Wheels drops.")
+            ?: "Tap 'Scan Now' to hunt Hot Wheels drops."
     }
 
-    fun saveLastProducts(products: List<BlinkitProduct>) {
-        val arr = org.json.JSONArray()
+    fun saveLastProducts(products: List<StoreProduct>) {
+        val arr = JSONArray()
         for (p in products) {
             arr.put(
                 JSONObject()
+                    .put("store", p.store)
                     .put("id", p.id)
                     .put("name", p.name)
                     .put("brand", p.brand)
                     .put("price", p.price)
-                    .put("in_stock", p.inStock),
+                    .put("in_stock", p.inStock)
+                    .put("image_url", p.imageUrl)
+                    .put("buy_url", p.buyUrl),
             )
         }
         prefs.edit().putString("last_products_json", arr.toString()).apply()
     }
 
-    fun getLastProducts(): List<BlinkitProduct> {
+    fun getLastProducts(): List<StoreProduct> {
         val raw = prefs.getString("last_products_json", null) ?: return emptyList()
         return try {
-            val arr = org.json.JSONArray(raw)
-            val list = mutableListOf<BlinkitProduct>()
+            val arr = JSONArray(raw)
+            val list = mutableListOf<StoreProduct>()
             for (i in 0 until arr.length()) {
                 val obj = arr.getJSONObject(i)
                 list.add(
-                    BlinkitProduct(
+                    StoreProduct(
+                        store = obj.optString("store", "Blinkit"),
                         id = obj.getString("id"),
                         name = obj.getString("name"),
                         brand = obj.optString("brand", "Hot Wheels"),
                         price = obj.getDouble("price"),
                         inStock = obj.getBoolean("in_stock"),
+                        imageUrl = obj.optString("image_url", ""),
+                        buyUrl = obj.optString("buy_url", "https://blinkit.com/s/?q=hot%20wheels"),
                     ),
                 )
             }
@@ -133,8 +153,8 @@ class ConfigStore(context: Context) {
         }
     }
 
-    fun getProductState(productId: String): ProductState? {
-        val raw = statePrefs.getString(productId, null) ?: return null
+    fun getProductState(stateKey: String): ProductState? {
+        val raw = statePrefs.getString(stateKey, null) ?: return null
         return try {
             val obj = JSONObject(raw)
             ProductState(
@@ -147,11 +167,11 @@ class ConfigStore(context: Context) {
         }
     }
 
-    fun putProductState(productId: String, state: ProductState) {
+    fun putProductState(stateKey: String, state: ProductState) {
         val obj = JSONObject()
             .put("in_stock", state.inStock)
             .put("last_price", state.lastPrice)
             .put("lowest_price", state.lowestPrice)
-        statePrefs.edit().putString(productId, obj.toString()).apply()
+        statePrefs.edit().putString(stateKey, obj.toString()).apply()
     }
 }

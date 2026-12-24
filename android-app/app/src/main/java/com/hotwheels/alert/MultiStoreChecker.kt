@@ -17,23 +17,28 @@ import org.json.JSONObject
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
-data class BlinkitProduct(
+data class StoreProduct(
+    val store: String,
     val id: String,
     val name: String,
     val brand: String,
     val price: Double,
     val inStock: Boolean,
+    val imageUrl: String,
+    val buyUrl: String,
 )
 
 data class AlertItem(
-    val product: BlinkitProduct,
+    val product: StoreProduct,
     val reason: String,
     val previousPrice: Double? = null,
 )
 
-object BlinkitChecker {
+object MultiStoreChecker {
     private const val CHANNEL_ID = "hotwheels_alerts"
     private const val QUERY = "hot wheels"
+    private const val MOBILE_UA =
+        "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
     private val PRICE_REGEX = Regex("[\\d,]+(?:\\.\\d+)?")
 
     private val client = OkHttpClient.Builder()
@@ -44,21 +49,47 @@ object BlinkitChecker {
 
     fun runCheck(context: Context, store: ConfigStore): String {
         val cfg = store.loadConfig()
-        val products = fetchBlinkitProducts(cfg.lat, cfg.lon)
+        val fetched = mutableListOf<StoreProduct>()
+        val errors = mutableListOf<String>()
 
-        val matched = products.filter { p ->
+        if (cfg.enableBlinkit) {
+            try {
+                fetched.addAll(fetchBlinkit(cfg.lat, cfg.lon))
+            } catch (e: Exception) {
+                errors.add("Blinkit: ${e.message}")
+            }
+        }
+        if (cfg.enableToycra) {
+            try {
+                fetched.addAll(fetchShopifyStore("Toycra", "https://toycra.com"))
+            } catch (e: Exception) {
+                errors.add("Toycra: ${e.message}")
+            }
+        }
+        if (cfg.enableFuncorp) {
+            try {
+                fetched.addAll(fetchShopifyStore("Funcorp", "https://www.funcorp.in"))
+            } catch (e: Exception) {
+                errors.add("Funcorp: ${e.message}")
+            }
+        }
+
+        val matched = fetched.filter { p ->
             val haystack = "${p.brand} ${p.name}".lowercase()
-            val isHotWheels = haystack.contains("hot wheels")
+            val isHotWheels = haystack.contains("hot wheels") || haystack.contains("hotwheels")
             val withinPrice = cfg.maxPrice == null || p.price <= cfg.maxPrice
             val matchesKeywords = cfg.keywords.isEmpty() || cfg.keywords.any { haystack.contains(it) }
             isHotWheels && withinPrice && matchesKeywords
-        }.sortedWith(compareByDescending<BlinkitProduct> { it.inStock }.thenBy { it.price })
+        }.sortedWith(compareByDescending<StoreProduct> { it.inStock }.thenBy { it.price })
 
-        store.saveLastProducts(matched)
+        if (matched.isNotEmpty() || errors.isEmpty()) {
+            store.saveLastProducts(matched)
+        }
 
         val alerts = mutableListOf<AlertItem>()
         for (p in matched) {
-            val prev = store.getProductState(p.id)
+            val stateKey = "${p.store}:${p.id}"
+            val prev = store.getProductState(stateKey)
             val lowest = if (prev == null) p.price else minOf(prev.lowestPrice, p.price)
 
             if (prev == null) {
@@ -73,7 +104,7 @@ object BlinkitChecker {
             }
 
             store.putProductState(
-                p.id,
+                stateKey,
                 ProductState(
                     inStock = p.inStock,
                     lastPrice = p.price,
@@ -86,17 +117,18 @@ object BlinkitChecker {
         var telegramNote = ""
         if (alerts.isNotEmpty()) {
             val message = formatTelegramHtml(cfg.addressName, alerts)
-            sendLocalNotification(context, cfg.addressName, alerts)
+            sendLocalNotification(context, alerts)
             if (cfg.telegramBotToken.isNotEmpty() && cfg.telegramChatId.isNotEmpty()) {
                 try {
                     sendTelegramMessage(cfg.telegramBotToken, cfg.telegramChatId, message)
                 } catch (e: Exception) {
-                    telegramNote = " (Telegram failed: ${e.message})"
+                    telegramNote = " | Telegram failed: ${e.message}"
                 }
             }
         }
 
-        return "Checked '${cfg.addressName}': ${matched.size} matched ($inStockCount in stock), ${alerts.size} new alert(s).$telegramNote"
+        val errNote = if (errors.isNotEmpty()) " | Errors: ${errors.joinToString("; ")}" else ""
+        return "Found ${matched.size} cars ($inStockCount in stock), ${alerts.size} new alert(s).$errNote$telegramNote"
     }
 
     fun sendTestTelegram(token: String, chatId: String) {
@@ -106,11 +138,11 @@ object BlinkitChecker {
         sendTelegramMessage(
             token.trim(),
             chatId.trim(),
-            "<b>Hot Wheels Alert connected!</b>\nYou will receive Blinkit stock and price drop alerts here.",
+            "<b>Hot Wheels Radar connected!</b>\nYou will receive multi-store stock &amp; lowest-price alerts here.",
         )
     }
 
-    private fun fetchBlinkitProducts(lat: Double, lon: Double): List<BlinkitProduct> {
+    private fun fetchBlinkit(lat: Double, lon: Double): List<StoreProduct> {
         val encoded = URLEncoder.encode(QUERY, "UTF-8")
         val url = "https://blinkit.com/v1/layout/search?q=$encoded"
         val body = "{}".toRequestBody("application/json".toMediaType())
@@ -120,7 +152,7 @@ object BlinkitChecker {
             .post(body)
             .header("Accept", "application/json, text/plain, */*")
             .header("Accept-Language", "en-US,en;q=0.9")
-            .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+            .header("User-Agent", MOBILE_UA)
             .header("lat", lat.toString())
             .header("lon", lon.toString())
             .header("app_client", "consumer_web")
@@ -131,18 +163,18 @@ object BlinkitChecker {
 
         client.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) {
-                throw IllegalStateException("Blinkit returned HTTP ${resp.code}")
+                throw IllegalStateException("HTTP ${resp.code}")
             }
-            val raw = resp.body?.string() ?: throw IllegalStateException("Empty Blinkit response")
+            val raw = resp.body?.string() ?: throw IllegalStateException("Empty response")
             val json = JSONObject(raw)
             if (!json.optBoolean("is_success", false)) {
-                throw IllegalStateException("Blinkit API returned is_success=false")
+                throw IllegalStateException("API is_success=false")
             }
 
             val snippets = json.optJSONObject("response")?.optJSONArray("snippets")
                 ?: return emptyList()
 
-            val results = mutableListOf<BlinkitProduct>()
+            val results = mutableListOf<StoreProduct>()
             val seen = HashSet<String>()
             for (i in 0 until snippets.length()) {
                 val data = snippets.optJSONObject(i)?.optJSONObject("data") ?: continue
@@ -157,18 +189,75 @@ object BlinkitChecker {
                 val priceText = data.optJSONObject("normal_price")?.optString("text")
                 val price = parsePrice(priceText) ?: continue
                 val brand = data.optJSONObject("brand_name")?.optString("text")?.trim().orEmpty()
+                val imageUrl = data.optJSONObject("image")?.optString("url")?.trim().orEmpty()
                 val inventory = data.optInt("inventory", 0)
                 val soldOut = data.optBoolean("is_sold_out", false)
                 val state = data.optString("product_state", "").lowercase()
                 val inStock = !soldOut && (inventory > 0 || state == "available")
 
                 results.add(
-                    BlinkitProduct(
+                    StoreProduct(
+                        store = "Blinkit",
                         id = id,
                         name = name,
                         brand = brand,
                         price = price,
                         inStock = inStock,
+                        imageUrl = imageUrl,
+                        buyUrl = "https://blinkit.com/prn/-/prid/$id",
+                    ),
+                )
+            }
+            return results
+        }
+    }
+
+    private fun fetchShopifyStore(storeName: String, baseUrl: String): List<StoreProduct> {
+        val url = "$baseUrl/search/suggest.json?q=hot+wheels&resources[type]=product&resources[limit]=10"
+        val req = Request.Builder()
+            .url(url)
+            .get()
+            .header("Accept", "application/json")
+            .header("User-Agent", MOBILE_UA)
+            .build()
+
+        client.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) {
+                throw IllegalStateException("HTTP ${resp.code}")
+            }
+            val raw = resp.body?.string() ?: throw IllegalStateException("Empty response")
+            val json = JSONObject(raw)
+            val productsArr = json.optJSONObject("resources")
+                ?.optJSONObject("results")
+                ?.optJSONArray("products")
+                ?: return emptyList()
+
+            val results = mutableListOf<StoreProduct>()
+            for (i in 0 until productsArr.length()) {
+                val obj = productsArr.optJSONObject(i) ?: continue
+                val id = obj.optString("id").ifEmpty { obj.optLong("id", 0L).toString() }
+                val title = obj.optString("title").trim()
+                val price = parsePrice(obj.optString("price")) ?: continue
+                if (id == "0" || title.isEmpty()) continue
+
+                val available = obj.optBoolean("available", false)
+                var imageUrl = obj.optString("image", "").trim()
+                if (imageUrl.startsWith("//")) {
+                    imageUrl = "https:$imageUrl"
+                }
+                val relUrl = obj.optString("url", "").trim()
+                val buyUrl = if (relUrl.startsWith("http")) relUrl else "$baseUrl$relUrl"
+
+                results.add(
+                    StoreProduct(
+                        store = storeName,
+                        id = id,
+                        name = title,
+                        brand = "Hot Wheels",
+                        price = price,
+                        inStock = available,
+                        imageUrl = imageUrl,
+                        buyUrl = buyUrl,
                     ),
                 )
             }
@@ -182,32 +271,28 @@ object BlinkitChecker {
         return match.value.replace(",", "").toDoubleOrNull()
     }
 
-    private fun formatPrice(value: Double): String {
+    fun formatPrice(value: Double): String {
         return if (value % 1.0 == 0.0) "₹${value.toInt()}" else "₹${"%.2f".format(value)}"
-    }
-
-    fun productUrl(productId: String): String {
-        return "https://blinkit.com/prn/-/prid/$productId"
     }
 
     private fun formatTelegramHtml(addressName: String, alerts: List<AlertItem>): String {
         val sb = StringBuilder()
         val safeAddr = Html.escapeHtml(addressName)
-        sb.append("<b>Hot Wheels in stock on Blinkit at ").append(safeAddr)
-            .append("! ").append(alerts.size).append(" new</b>\n\n")
+        sb.append("<b>Hot Wheels Drop Radar (").append(safeAddr)
+            .append(") — ").append(alerts.size).append(" new</b>\n\n")
         for (item in alerts) {
-            val safeName = Html.escapeHtml(item.product.name)
-            val link = productUrl(item.product.id)
-            val priceStr = formatPrice(item.product.price)
+            val p = item.product
+            val safeName = Html.escapeHtml(p.name)
+            val priceStr = formatPrice(p.price)
             val detail = if (item.previousPrice != null && item.reason.contains("price")) {
                 "${item.reason}, was ${formatPrice(item.previousPrice)}"
             } else {
                 item.reason
             }
-            sb.append("- <a href=\"").append(link).append("\">").append(safeName).append("</a> <b>")
-                .append(priceStr).append("</b> (").append(detail).append(")\n")
+            sb.append("• [<b>").append(Html.escapeHtml(p.store)).append("</b>] ")
+                .append("<a href=\"").append(p.buyUrl).append("\">").append(safeName).append("</a> ")
+                .append("<b>").append(priceStr).append("</b> (").append(detail).append(")\n")
         }
-        sb.append("\n<a href=\"https://blinkit.com/s/?q=hot%20wheels\">View all on Blinkit</a>")
         return sb.toString()
     }
 
@@ -240,7 +325,7 @@ object BlinkitChecker {
         }
     }
 
-    private fun sendLocalNotification(context: Context, addressName: String, alerts: List<AlertItem>) {
+    private fun sendLocalNotification(context: Context, alerts: List<AlertItem>) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
@@ -251,11 +336,8 @@ object BlinkitChecker {
             manager.createNotificationChannel(channel)
         }
 
-        val targetUrl = if (alerts.size == 1) {
-            productUrl(alerts.first().product.id)
-        } else {
-            "https://blinkit.com/s/?q=hot%20wheels"
-        }
+        val first = alerts.first().product
+        val targetUrl = first.buyUrl
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl))
         val pendingIntent = PendingIntent.getActivity(
             context,
@@ -265,13 +347,13 @@ object BlinkitChecker {
         )
 
         val summary = alerts.joinToString("\n") {
-            "${it.product.name} (${formatPrice(it.product.price)})"
+            "[${it.product.store}] ${it.product.name} (${formatPrice(it.product.price)})"
         }
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("Hot Wheels on Blinkit ($addressName): ${alerts.size} new")
-            .setContentText(alerts.first().product.name)
+            .setSmallIcon(R.drawable.ic_car_placeholder)
+            .setContentTitle("Hot Wheels Drop (${alerts.size} new)")
+            .setContentText("[${first.store}] ${first.name} — ${formatPrice(first.price)}")
             .setStyle(NotificationCompat.BigTextStyle().bigText(summary))
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)

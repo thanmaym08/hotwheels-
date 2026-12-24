@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="hw_asphalt">#080A10</color>
+    <color name="hw_surface">#121726</color>
+    <color name="hw_surface_elevated">#1A2238</color>
+    <color name="hw_flame_orange">#FF5714</color>
+    <color name="hw_racing_gold">#FFB800</color>
+    <color name="hw_nitro_blue">#00B4FF</color>
+    <color name="hw_neon_green">#22C55E</color>
+    <color name="hw_text_primary">#F8FAFC</color>
+    <color name="hw_text_muted">#94A3B8</color>
+    <color name="hw_border">#2A3654</color>
+</resources>

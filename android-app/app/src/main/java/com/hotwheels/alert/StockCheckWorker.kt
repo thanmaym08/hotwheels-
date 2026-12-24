@@ -25,7 +25,7 @@ class StockCheckWorker(
         }
 
         return try {
-            val summary = BlinkitChecker.runCheck(applicationContext, store)
+            val summary = MultiStoreChecker.runCheck(applicationContext, store)
             store.saveLastStatus("[$timestamp] $summary")
             Result.success()
         } catch (e: Exception) {

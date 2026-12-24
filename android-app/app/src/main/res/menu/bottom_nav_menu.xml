@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/nav_drops"
+        android:icon="@drawable/ic_drops"
+        android:title="Live Drops" />
+    <item
+        android:id="@+id/nav_stores"
+        android:icon="@drawable/ic_stores"
+        android:title="Quick Apps" />
+    <item
+        android:id="@+id/nav_radar"
+        android:icon="@drawable/ic_radar"
+        android:title="Radar Setup" />
+</menu>
