@@ -16,6 +16,9 @@ data class StoreProduct(
     val name: String,
     val brand: String,
     val price: Double,
+    val mrp: Double? = null,
+    val variant: String = "",
+    val etaText: String = "",
     val status: StockStatus,
     val imageUrl: String,
     val buyUrl: String,
@@ -27,6 +30,13 @@ data class StoreProduct(
 ) {
     val inStock: Boolean get() = status == StockStatus.IN_STOCK
     val isComingSoon: Boolean get() = status == StockStatus.COMING_SOON
+
+    val discountPercent: Int
+        get() {
+            val m = mrp ?: return 0
+            if (m <= price || m <= 0.0) return 0
+            return (((m - price) / m) * 100.0).toInt()
+        }
 }
 
 data class AppConfig(
@@ -71,7 +81,7 @@ class ConfigStore(context: Context) {
         }
 
         return AppConfig(
-            addressName = prefs.getString("address_name", "Home (Delhi)") ?: "Home (Delhi)",
+            addressName = prefs.getString("address_name", "Set Your Location") ?: "Set Your Location",
             pincode = prefs.getString("pincode", "110001")?.trim().orEmpty(),
             lat = prefs.getString("lat", "28.6139")?.toDoubleOrNull() ?: 28.6139,
             lon = prefs.getString("lon", "77.2090")?.toDoubleOrNull() ?: 77.2090,
@@ -114,11 +124,19 @@ class ConfigStore(context: Context) {
         enableToycra: Boolean,
         enableFuncorp: Boolean,
     ) {
-        prefs.edit()
+        val oldLat = prefs.getString("lat", "")
+        val oldLon = prefs.getString("lon", "")
+        val oldPin = prefs.getString("pincode", "")
+        val newLat = lat.trim()
+        val newLon = lon.trim()
+        val newPin = pincode.trim()
+
+        val locationChanged = oldLat != newLat || oldLon != newLon || oldPin != newPin
+        val editor = prefs.edit()
             .putString("address_name", addressName.trim().ifEmpty { "Saved Location" })
-            .putString("pincode", pincode.trim())
-            .putString("lat", lat.trim())
-            .putString("lon", lon.trim())
+            .putString("pincode", newPin)
+            .putString("lat", newLat)
+            .putString("lon", newLon)
             .putLong("interval_minutes", intervalMinutes.coerceAtLeast(1L))
             .putBoolean("active_hours_enabled", activeHoursEnabled)
             .putInt("start_hour", startHour.coerceIn(0, 23))
@@ -134,6 +152,22 @@ class ConfigStore(context: Context) {
             .putBoolean("enable_firstcry", enableFirstCry)
             .putBoolean("enable_toycra", enableToycra)
             .putBoolean("enable_funcorp", enableFuncorp)
+
+        if (locationChanged) {
+            editor.remove("last_products_json")
+            editor.putString("last_status", "Location updated. Scanning fresh local stock...")
+        }
+        editor.apply()
+    }
+
+    fun updateLocationQuick(addressName: String, pincode: String, lat: Double, lon: Double) {
+        prefs.edit()
+            .putString("address_name", addressName.trim().ifEmpty { "Saved Location" })
+            .putString("pincode", pincode.trim())
+            .putString("lat", "%.6f".format(lat))
+            .putString("lon", "%.6f".format(lon))
+            .remove("last_products_json")
+            .putString("last_status", "Location updated to $addressName. Scanning...")
             .apply()
     }
 
@@ -153,22 +187,26 @@ class ConfigStore(context: Context) {
     fun saveLastProducts(products: List<StoreProduct>) {
         val arr = JSONArray()
         for (p in products) {
-            arr.put(
-                JSONObject()
-                    .put("store", p.store)
-                    .put("id", p.id)
-                    .put("name", p.name)
-                    .put("brand", p.brand)
-                    .put("price", p.price)
-                    .put("status", p.status.name)
-                    .put("image_url", p.imageUrl)
-                    .put("buy_url", p.buyUrl)
-                    .put("deep_link_url", p.deepLinkUrl)
-                    .put("package_name", p.packageName)
-                    .put("is_rare", p.isRare)
-                    .put("is_priority", p.isPriorityMatch)
-                    .put("is_local", p.isLocalStore),
-            )
+            val obj = JSONObject()
+                .put("store", p.store)
+                .put("id", p.id)
+                .put("name", p.name)
+                .put("brand", p.brand)
+                .put("price", p.price)
+                .put("variant", p.variant)
+                .put("eta_text", p.etaText)
+                .put("status", p.status.name)
+                .put("image_url", p.imageUrl)
+                .put("buy_url", p.buyUrl)
+                .put("deep_link_url", p.deepLinkUrl)
+                .put("package_name", p.packageName)
+                .put("is_rare", p.isRare)
+                .put("is_priority", p.isPriorityMatch)
+                .put("is_local", p.isLocalStore)
+            if (p.mrp != null) {
+                obj.put("mrp", p.mrp)
+            }
+            arr.put(obj)
         }
         prefs.edit().putString("last_products_json", arr.toString()).apply()
     }
@@ -186,6 +224,7 @@ class ConfigStore(context: Context) {
                 } catch (_: Exception) {
                     if (obj.optBoolean("in_stock", false)) StockStatus.IN_STOCK else StockStatus.OUT_OF_STOCK
                 }
+                val mrpVal = if (obj.has("mrp")) obj.optDouble("mrp") else null
                 list.add(
                     StoreProduct(
                         store = obj.optString("store", "Blinkit"),
@@ -193,6 +232,9 @@ class ConfigStore(context: Context) {
                         name = obj.getString("name"),
                         brand = obj.optString("brand", "Hot Wheels"),
                         price = obj.getDouble("price"),
+                        mrp = mrpVal,
+                        variant = obj.optString("variant", ""),
+                        etaText = obj.optString("eta_text", ""),
                         status = parsedStatus,
                         imageUrl = obj.optString("image_url", ""),
                         buyUrl = obj.optString("buy_url", "https://blinkit.com/s/?q=hot%20wheels"),

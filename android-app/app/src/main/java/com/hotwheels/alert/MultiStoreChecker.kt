@@ -21,7 +21,7 @@ import java.util.concurrent.TimeUnit
 data class AlertItem(
     val product: StoreProduct,
     val reason: String,
-    val priorityRank: Int, // 0 = Rare/Specific VIP, 1 = New Arrival, 2 = Available / Coming Soon Live, 3 = Coming Soon Early, 4 = Price Drop
+    val priorityRank: Int,
     val previousPrice: Double? = null,
 )
 
@@ -183,7 +183,6 @@ object MultiStoreChecker {
             )
         }
 
-        // Order alerts strictly: Rare/Priority -> New Arrivals -> Available/ComingSoon Live -> Coming Soon Early -> Price Drops
         val sortedAlerts = alerts.sortedWith(
             compareBy<AlertItem>({ it.priorityRank }, { it.product.price }),
         )
@@ -221,7 +220,7 @@ object MultiStoreChecker {
         val req = Request.Builder()
             .url(url)
             .get()
-            .header("User-Agent", "HotWheelsDropRadar/3.0")
+            .header("User-Agent", "HotWheelsDropRadar/4.0")
             .build()
 
         client.newCall(req).execute().use { resp ->
@@ -248,7 +247,7 @@ object MultiStoreChecker {
         val req = Request.Builder()
             .url(url)
             .get()
-            .header("User-Agent", "HotWheelsDropRadar/3.0")
+            .header("User-Agent", "HotWheelsDropRadar/4.0")
             .build()
 
         client.newCall(req).execute().use { resp ->
@@ -281,85 +280,125 @@ object MultiStoreChecker {
 
     private fun fetchBlinkit(lat: Double, lon: Double): List<StoreProduct> {
         val encoded = URLEncoder.encode(QUERY, "UTF-8")
-        val url = "https://blinkit.com/v1/layout/search?q=$encoded"
-        val body = "{}".toRequestBody("application/json".toMediaType())
+        var nextUrl: String? = "/v1/layout/search?q=$encoded"
+        val results = mutableListOf<StoreProduct>()
+        val seen = HashSet<String>()
+        var pageCount = 0
 
-        val req = Request.Builder()
-            .url(url)
-            .post(body)
-            .header("Accept", "application/json, text/plain, */*")
-            .header("Accept-Language", "en-US,en;q=0.9")
-            .header("User-Agent", MOBILE_UA)
-            .header("lat", lat.toString())
-            .header("lon", lon.toString())
-            .header("app_client", "consumer_web")
-            .header("platform", "desktop_web")
-            .header("Referer", "https://blinkit.com/s/?q=$encoded")
-            .header("Origin", "https://blinkit.com")
-            .build()
+        while (nextUrl != null && pageCount < 2) {
+            pageCount++
+            val fullUrl = if (nextUrl.startsWith("http")) nextUrl else "https://blinkit.com$nextUrl"
+            val body = "{}".toRequestBody("application/json".toMediaType())
 
-        client.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
-            val raw = resp.body?.string() ?: throw IllegalStateException("Empty response")
-            val json = JSONObject(raw)
-            if (!json.optBoolean("is_success", false)) {
-                throw IllegalStateException("API is_success=false")
-            }
+            val req = Request.Builder()
+                .url(fullUrl)
+                .post(body)
+                .header("Accept", "application/json, text/plain, */*")
+                .header("Accept-Language", "en-US,en;q=0.9")
+                .header("User-Agent", MOBILE_UA)
+                .header("lat", lat.toString())
+                .header("lon", lon.toString())
+                .header("cur_lat", lat.toString())
+                .header("cur_lon", lon.toString())
+                .header("app_client", "consumer_web")
+                .header("platform", "desktop_web")
+                .header("Referer", "https://blinkit.com/s/?q=$encoded")
+                .header("Origin", "https://blinkit.com")
+                .build()
 
-            val snippets = json.optJSONObject("response")?.optJSONArray("snippets")
-                ?: return emptyList()
-
-            val results = mutableListOf<StoreProduct>()
-            val seen = HashSet<String>()
-            for (i in 0 until snippets.length()) {
-                val data = snippets.optJSONObject(i)?.optJSONObject("data") ?: continue
-                val name = data.optJSONObject("name")?.optString("text")?.trim().orEmpty()
-                if (name.isEmpty()) continue
-
-                val id = data.optString("product_id").ifEmpty {
-                    data.optJSONObject("identity")?.optString("id").orEmpty()
-                }
-                if (id.isEmpty() || !seen.add(id)) continue
-
-                val priceText = data.optJSONObject("normal_price")?.optString("text")
-                val price = parsePrice(priceText) ?: continue
-                val brand = data.optJSONObject("brand_name")?.optString("text")?.trim().orEmpty()
-                val imageUrl = data.optJSONObject("image")?.optString("url")?.trim().orEmpty()
-                val inventory = data.optInt("inventory", 0)
-                val soldOut = data.optBoolean("is_sold_out", false)
-                val state = data.optString("product_state", "").lowercase()
-
-                val status = when {
-                    state == "coming_soon" -> StockStatus.COMING_SOON
-                    !soldOut && (inventory > 0 || state == "available") -> StockStatus.IN_STOCK
-                    else -> StockStatus.OUT_OF_STOCK
+            var nextPageCandidate: String? = null
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
+                val raw = resp.body?.string() ?: throw IllegalStateException("Empty response")
+                val json = JSONObject(raw)
+                if (!json.optBoolean("is_success", false)) {
+                    throw IllegalStateException("API is_success=false")
                 }
 
-                val deepLink = data.optJSONObject("click_action")
-                    ?.optJSONObject("blinkit_deeplink")
-                    ?.optString("url")
-                    ?.trim()
-                    ?.ifEmpty { "grofers://pdp?product_id=$id" }
-                    ?: "grofers://pdp?product_id=$id"
+                val responseObj = json.optJSONObject("response") ?: return results
+                val snippets = responseObj.optJSONArray("snippets") ?: return results
+                nextPageCandidate = responseObj.optJSONObject("pagination")
+                    ?.optString("next_url")
+                    ?.takeIf { it.isNotBlank() }
 
-                results.add(
-                    StoreProduct(
-                        store = "Blinkit",
-                        id = id,
-                        name = name,
-                        brand = brand,
-                        price = price,
-                        status = status,
-                        imageUrl = imageUrl,
-                        buyUrl = "https://blinkit.com/prn/-/prid/$id",
-                        deepLinkUrl = deepLink,
-                        packageName = "com.grofers.customerapp",
-                        isLocalStore = true,
-                    ),
-                )
+                for (i in 0 until snippets.length()) {
+                    val data = snippets.optJSONObject(i)?.optJSONObject("data") ?: continue
+                    val name = data.optJSONObject("name")?.optString("text")?.trim().orEmpty()
+                    if (name.isEmpty()) continue
+
+                    val id = data.optString("product_id").ifEmpty {
+                        data.optJSONObject("identity")?.optString("id").orEmpty()
+                    }
+                    if (id.isEmpty() || !seen.add(id)) continue
+
+                    val priceText = data.optJSONObject("normal_price")?.optString("text")
+                    val price = parsePrice(priceText) ?: continue
+                    val mrp = parsePrice(data.optJSONObject("mrp")?.optString("text"))
+                    val variant = data.optJSONObject("variant")?.optString("text")?.trim().orEmpty()
+                    val brand = data.optJSONObject("brand_name")?.optString("text")?.trim().orEmpty()
+                    val imageUrl = data.optJSONObject("image")?.optString("url")?.trim().orEmpty()
+
+                    val inventory = data.optInt("inventory", 0)
+                    val soldOut = data.optBoolean("is_sold_out", false)
+                    val state = data.optString("product_state", "").lowercase()
+                    val maxCount = data.optJSONObject("stepper_data_v2")?.optInt("max_count", inventory) ?: inventory
+                    val unavailQty = data.optJSONObject("atc_action")
+                        ?.optJSONObject("add_to_cart")
+                        ?.optJSONObject("cart_item")
+                        ?.optInt("unavailable_quantity", 0) ?: 0
+
+                    val badgeEta = data.optJSONArray("product_badges")
+                        ?.optJSONObject(0)
+                        ?.optJSONObject("text_data")
+                        ?.optString("text")
+                        ?.trim()
+                        .orEmpty()
+                    val etaDisplay = when {
+                        badgeEta.equals("earliest", ignoreCase = true) -> "12 mins"
+                        badgeEta.isNotBlank() -> badgeEta
+                        else -> "Blinkit"
+                    }
+
+                    // Strict availability check: prevents false IN_STOCK when Blinkit app marks Out of Stock or Coming Soon
+                    val status = when {
+                        state == "coming_soon" || state == "upcoming" || state == "notify_me" ->
+                            StockStatus.COMING_SOON
+                        state == "available" && !soldOut && inventory > 0 && maxCount > 0 && unavailQty == 0 ->
+                            StockStatus.IN_STOCK
+                        else ->
+                            StockStatus.OUT_OF_STOCK
+                    }
+
+                    val deepLink = data.optJSONObject("click_action")
+                        ?.optJSONObject("blinkit_deeplink")
+                        ?.optString("url")
+                        ?.trim()
+                        ?.ifEmpty { "grofers://pdp?product_id=$id" }
+                        ?: "grofers://pdp?product_id=$id"
+
+                    results.add(
+                        StoreProduct(
+                            store = "Blinkit",
+                            id = id,
+                            name = name,
+                            brand = brand,
+                            price = price,
+                            mrp = mrp,
+                            variant = variant,
+                            etaText = etaDisplay,
+                            status = status,
+                            imageUrl = imageUrl,
+                            buyUrl = "https://blinkit.com/prn/-/prid/$id",
+                            deepLinkUrl = deepLink,
+                            packageName = "com.grofers.customerapp",
+                            isLocalStore = true,
+                        ),
+                    )
+                }
             }
-            return results
+            nextUrl = nextPageCandidate
         }
+        return results
     }
 
     private fun fetchFirstCry(pincode: String): List<StoreProduct> {
@@ -396,10 +435,10 @@ object MultiStoreChecker {
                     val titleMatch = Regex("aria-label=\"([^\"]+)\"").find(b) ?: continue
                     val title = Html.fromHtml(titleMatch.groupValues[1], Html.FROM_HTML_MODE_LEGACY).toString().trim()
 
-                    val priceMatch = Regex("aria-label=\"Sale price RS ([\\d.,]+)\"").find(b)
-                        ?: Regex("aria-label=\"Regular price RS ([\\d.,]+)\"").find(b)
-                        ?: continue
-                    val price = parsePrice(priceMatch.groupValues[1]) ?: continue
+                    val saleMatch = Regex("aria-label=\"Sale price RS ([\\d.,]+)\"").find(b)
+                    val regMatch = Regex("aria-label=\"Regular price RS ([\\d.,]+)\"").find(b)
+                    val price = parsePrice(saleMatch?.groupValues?.get(1) ?: regMatch?.groupValues?.get(1)) ?: continue
+                    val mrp = parsePrice(regMatch?.groupValues?.get(1))
 
                     val hrefMatch = Regex("href='([^']*product-detail[^']*)'").find(b)
                         ?: Regex("href=\"([^\"]*product-detail[^\"]*)\"").find(b)
@@ -419,6 +458,7 @@ object MultiStoreChecker {
                         else -> StockStatus.OUT_OF_STOCK
                     }
 
+                    val etaLabel = if (pincode.isNotBlank()) "PIN $pincode" else "FirstCry"
                     results.add(
                         StoreProduct(
                             store = "FirstCry",
@@ -426,6 +466,9 @@ object MultiStoreChecker {
                             name = title,
                             brand = "Hot Wheels",
                             price = price,
+                            mrp = mrp,
+                            variant = "1 pc",
+                            etaText = etaLabel,
                             status = status,
                             imageUrl = imgUrl,
                             buyUrl = buyUrl,
@@ -465,6 +508,7 @@ object MultiStoreChecker {
                 val title = obj.optString("title").trim()
                 val price = parsePrice(obj.optString("price")) ?: continue
                 if (id == "0" || title.isEmpty()) continue
+                val mrp = parsePrice(obj.optString("compare_at_price_max"))
 
                 val available = obj.optBoolean("available", false)
                 var imageUrl = obj.optString("image", "").trim()
@@ -486,6 +530,9 @@ object MultiStoreChecker {
                         name = title,
                         brand = "Hot Wheels",
                         price = price,
+                        mrp = mrp,
+                        variant = "Pan-India",
+                        etaText = "2-4 days",
                         status = status,
                         imageUrl = imageUrl,
                         buyUrl = buyUrl,

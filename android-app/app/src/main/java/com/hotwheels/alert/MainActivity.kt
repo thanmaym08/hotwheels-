@@ -15,6 +15,8 @@ import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.Looper
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.View
 import android.widget.Button
 import android.widget.CheckBox
@@ -24,6 +26,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
@@ -35,6 +38,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.google.android.material.bottomnavigation.BottomNavigationView
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import java.util.concurrent.TimeUnit
 
 class MainActivity : AppCompatActivity() {
@@ -42,10 +46,13 @@ class MainActivity : AppCompatActivity() {
     private val workName = "hotwheels_periodic_check"
     private lateinit var store: ConfigStore
     private lateinit var adapter: ProductAdapter
+    private lateinit var comingSoonAdapter: ComingSoonAdapter
 
-    private var selectedStatusFilter: String = "ALL" // ALL | IN_STOCK | COMING_SOON | RARE
-    private var selectedStoreFilter: String = "ALL"  // ALL | Blinkit | FirstCry | Toycra | Funcorp
+    private var selectedStatusFilter: String = "ALL"
+    private var selectedStoreFilter: String = "ALL"
+    private var searchQueryText: String = ""
     private var selectedIntervalMinutes: Long = 5L
+    private var pendingGpsTriggerScan: Boolean = false
 
     private val scanReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -84,13 +91,31 @@ class MainActivity : AppCompatActivity() {
             true
         }
 
-        // RecyclerView setup
+        // 2-Column Blinkit/Instamart Grid
         val rvProducts = findViewById<RecyclerView>(R.id.rvProducts)
-        rvProducts.layoutManager = LinearLayoutManager(this)
+        rvProducts.layoutManager = GridLayoutManager(this, 2)
         adapter = ProductAdapter { product ->
             MultiStoreChecker.launchStoreProduct(this, product)
         }
         rvProducts.adapter = adapter
+
+        // Horizontal Coming Soon Spotlight Carousel
+        val rvComingSoon = findViewById<RecyclerView>(R.id.rvComingSoon)
+        rvComingSoon.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        comingSoonAdapter = ComingSoonAdapter { product ->
+            MultiStoreChecker.launchStoreProduct(this, product)
+        }
+        rvComingSoon.adapter = comingSoonAdapter
+
+        // Live Search Filter
+        findViewById<EditText>(R.id.etLiveSearch).addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                searchQueryText = s?.toString()?.trim()?.lowercase().orEmpty()
+                refreshDashboard()
+            }
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
 
         // Status filter chips
         val chipStatusAll = findViewById<Button>(R.id.chipStatusAll)
@@ -107,8 +132,8 @@ class MainActivity : AppCompatActivity() {
 
         fun updateFilterChipVisuals() {
             chipStatusAll.setBackgroundResource(if (selectedStatusFilter == "ALL") R.drawable.btn_3d_primary else R.drawable.btn_3d_chip)
-            chipStatusInStock.setBackgroundResource(if (selectedStatusFilter == "IN_STOCK") R.drawable.btn_3d_accent else R.drawable.btn_3d_chip)
-            chipStatusComingSoon.setBackgroundResource(if (selectedStatusFilter == "COMING_SOON") R.drawable.btn_3d_accent else R.drawable.btn_3d_chip)
+            chipStatusInStock.setBackgroundResource(if (selectedStatusFilter == "IN_STOCK") R.drawable.btn_blinkit_buy else R.drawable.btn_3d_chip)
+            chipStatusComingSoon.setBackgroundResource(if (selectedStatusFilter == "COMING_SOON") R.drawable.btn_coming_soon else R.drawable.btn_3d_chip)
             chipStatusRare.setBackgroundResource(if (selectedStatusFilter == "RARE") R.drawable.btn_3d_accent else R.drawable.btn_3d_chip)
 
             chipAll.setBackgroundResource(if (selectedStoreFilter == "ALL") R.drawable.btn_3d_primary else R.drawable.btn_3d_chip)
@@ -179,27 +204,85 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Populate saved config
-        val cfg = store.loadConfig()
-        selectedIntervalMinutes = cfg.intervalMinutes
-        etAddressName.setText(cfg.addressName)
-        etPincode.setText(cfg.pincode)
-        etLat.setText(cfg.lat.toString())
-        etLon.setText(cfg.lon.toString())
-        cbLocalOnly.isChecked = cfg.localOnlyMode
-        cbBlinkit.isChecked = cfg.enableBlinkit
-        cbFirstCry.isChecked = cfg.enableFirstCry
-        cbToycra.isChecked = cfg.enableToycra
-        cbFuncorp.isChecked = cfg.enableFuncorp
-        cbActiveHours.isChecked = cfg.activeHoursEnabled
-        etStartHour.setText(cfg.startHour.toString())
-        etEndHour.setText(cfg.endHour.toString())
-        etPriorityKeywords.setText(cfg.priorityKeywords.joinToString(", "))
-        cbAutoRare.isChecked = cfg.autoDetectRare
-        etMaxPrice.setText(cfg.maxPrice?.toInt()?.toString().orEmpty())
-        etBotToken.setText(cfg.telegramBotToken)
-        etChatId.setText(cfg.telegramChatId)
-        updateTimerChips()
+        fun syncFieldsFromStore() {
+            val c = store.loadConfig()
+            selectedIntervalMinutes = c.intervalMinutes
+            etAddressName.setText(c.addressName)
+            etPincode.setText(c.pincode)
+            etLat.setText(c.lat.toString())
+            etLon.setText(c.lon.toString())
+            cbLocalOnly.isChecked = c.localOnlyMode
+            cbBlinkit.isChecked = c.enableBlinkit
+            cbFirstCry.isChecked = c.enableFirstCry
+            cbToycra.isChecked = c.enableToycra
+            cbFuncorp.isChecked = c.enableFuncorp
+            cbActiveHours.isChecked = c.activeHoursEnabled
+            etStartHour.setText(c.startHour.toString())
+            etEndHour.setText(c.endHour.toString())
+            etPriorityKeywords.setText(c.priorityKeywords.joinToString(", "))
+            cbAutoRare.isChecked = c.autoDetectRare
+            etMaxPrice.setText(c.maxPrice?.toInt()?.toString().orEmpty())
+            etBotToken.setText(c.telegramBotToken)
+            etChatId.setText(c.telegramChatId)
+            updateTimerChips()
+        }
+        syncFieldsFromStore()
+
+        val swipeRefresh = findViewById<SwipeRefreshLayout>(R.id.swipeRefresh)
+        fun enqueueForceScan() {
+            swipeRefresh.isRefreshing = true
+            val request = OneTimeWorkRequestBuilder<StockCheckWorker>()
+                .setInputData(Data.Builder().putBoolean("force", true).build())
+                .build()
+            val wm = WorkManager.getInstance(this)
+            wm.enqueue(request)
+            wm.getWorkInfoByIdLiveData(request.id).observe(this) { info ->
+                if (info != null && info.state.isFinished) {
+                    swipeRefresh.isRefreshing = false
+                    refreshDashboard()
+                }
+            }
+        }
+
+        // Top Blinkit-style Location Selector BottomSheet
+        findViewById<View>(R.id.llLocationSelector).setOnClickListener {
+            val dialog = BottomSheetDialog(this)
+            val sheetView = layoutInflater.inflate(R.layout.bottom_sheet_location, null)
+            dialog.setContentView(sheetView)
+
+            val bsEtSearch = sheetView.findViewById<EditText>(R.id.bsEtSearch)
+            sheetView.findViewById<Button>(R.id.bsBtnUseGps).setOnClickListener {
+                dialog.dismiss()
+                pendingGpsTriggerScan = true
+                requestCurrentLocation(etAddressName, etPincode, etLat, etLon)
+            }
+            sheetView.findViewById<Button>(R.id.bsBtnFind).setOnClickListener {
+                val query = bsEtSearch.text.toString().trim()
+                if (query.isEmpty()) {
+                    Toast.makeText(this, "Enter an area name or PIN code.", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                Toast.makeText(this, "Resolving $query...", Toast.LENGTH_SHORT).show()
+                Thread {
+                    try {
+                        val geo = MultiStoreChecker.geocodeIndiaAddress(query)
+                        store.updateLocationQuick(geo.displayName, geo.pincode, geo.lat, geo.lon)
+                        runOnUiThread {
+                            syncFieldsFromStore()
+                            refreshDashboard()
+                            dialog.dismiss()
+                            enqueueForceScan()
+                            Toast.makeText(this, "Scanning ${geo.displayName}...", Toast.LENGTH_SHORT).show()
+                        }
+                    } catch (e: Exception) {
+                        runOnUiThread {
+                            Toast.makeText(this, "Lookup failed: ${e.message}", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }.start()
+            }
+            dialog.show()
+        }
 
         findViewById<Button>(R.id.btnFindAddress).setOnClickListener {
             val query = etAddressSearch.text.toString().trim()
@@ -227,6 +310,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<Button>(R.id.btnUseGps).setOnClickListener {
+            pendingGpsTriggerScan = false
             requestCurrentLocation(etAddressName, etPincode, etLat, etLon)
         }
 
@@ -264,36 +348,25 @@ class MainActivity : AppCompatActivity() {
             return selectedIntervalMinutes
         }
 
-        val swipeRefresh = findViewById<SwipeRefreshLayout>(R.id.swipeRefresh)
         fun triggerScanNow() {
             saveCurrentInputs(scheduleEnabled = store.loadConfig().scheduleEnabled) ?: run {
                 swipeRefresh.isRefreshing = false
                 return
             }
-            val request = OneTimeWorkRequestBuilder<StockCheckWorker>()
-                .setInputData(Data.Builder().putBoolean("force", true).build())
-                .build()
-            val wm = WorkManager.getInstance(this)
-            wm.enqueue(request)
-            wm.getWorkInfoByIdLiveData(request.id).observe(this) { info ->
-                if (info != null && info.state.isFinished) {
-                    swipeRefresh.isRefreshing = false
-                    refreshDashboard()
-                }
-            }
+            enqueueForceScan()
             Toast.makeText(this, "Scanning stores at ${etAddressName.text}...", Toast.LENGTH_SHORT).show()
         }
 
-        findViewById<Button>(R.id.btnScanNow).setOnClickListener {
-            swipeRefresh.isRefreshing = true
-            triggerScanNow()
-        }
+        findViewById<Button>(R.id.btnScanNow).setOnClickListener { triggerScanNow() }
         swipeRefresh.setOnRefreshListener { triggerScanNow() }
 
         findViewById<Button>(R.id.btnSaveStart).setOnClickListener {
             val interval = saveCurrentInputs(scheduleEnabled = true) ?: return@setOnClickListener
             applySchedule(interval)
             refreshDashboard()
+            if (interval >= 15L) {
+                enqueueForceScan()
+            }
             Toast.makeText(this, "Radar running every ${interval}m!", Toast.LENGTH_SHORT).show()
             bottomNav.selectedItemId = R.id.nav_drops
         }
@@ -319,7 +392,6 @@ class MainActivity : AppCompatActivity() {
             }.start()
         }
 
-        // Quick Apps Direct Native Launchers (with Radar Browser fallback)
         findViewById<Button>(R.id.btnOpenBlinkitApp).setOnClickListener {
             openNativeAppOrBrowser(
                 title = "Blinkit",
@@ -400,6 +472,20 @@ class MainActivity : AppCompatActivity() {
         val cfg = store.loadConfig()
         val allProducts = store.getLastProducts().filter { !cfg.localOnlyMode || it.isLocalStore }
 
+        val comingSoonList = allProducts.filter { p ->
+            p.isComingSoon &&
+                (selectedStoreFilter == "ALL" || p.store.equals(selectedStoreFilter, ignoreCase = true)) &&
+                (searchQueryText.isEmpty() || p.name.lowercase().contains(searchQueryText))
+        }
+
+        val llComingSoon = findViewById<View>(R.id.llComingSoonSection)
+        if (comingSoonList.isNotEmpty() && selectedStatusFilter == "ALL") {
+            llComingSoon.visibility = View.VISIBLE
+            comingSoonAdapter.submitList(comingSoonList)
+        } else {
+            llComingSoon.visibility = View.GONE
+        }
+
         val filtered = allProducts.filter { p ->
             val storeMatch = selectedStoreFilter == "ALL" || p.store.equals(selectedStoreFilter, ignoreCase = true)
             val statusMatch = when (selectedStatusFilter) {
@@ -408,22 +494,25 @@ class MainActivity : AppCompatActivity() {
                 "RARE" -> p.isRare || p.isPriorityMatch
                 else -> true
             }
-            storeMatch && statusMatch
+            val searchMatch = searchQueryText.isEmpty() ||
+                p.name.lowercase().contains(searchQueryText) ||
+                p.store.lowercase().contains(searchQueryText)
+            storeMatch && statusMatch && searchMatch
         }
 
         val inStockProducts = allProducts.filter { it.inStock }
-        val comingSoonCount = allProducts.count { it.isComingSoon }
+        val totalComingSoon = allProducts.count { it.isComingSoon }
         val lowestInStock = inStockProducts.minOfOrNull { it.price }
         val lowestStr = if (lowestInStock != null) MultiStoreChecker.formatPrice(lowestInStock) else "--"
 
-        val pinLabel = if (cfg.pincode.isNotBlank()) " • PIN ${cfg.pincode}" else ""
-        findViewById<TextView>(R.id.tvLocationHeader).text = "${cfg.addressName.uppercase()}$pinLabel"
+        val pinLabel = if (cfg.pincode.isNotBlank()) " • ${cfg.pincode}" else ""
+        findViewById<TextView>(R.id.tvLocationHeader).text = "${cfg.addressName}$pinLabel ▾"
         findViewById<TextView>(R.id.tvHeroStats).text =
-            "Live: ${inStockProducts.size}  •  Coming Soon: $comingSoonCount  •  Min: $lowestStr"
+            "Live: ${inStockProducts.size}  •  Coming Soon: $totalComingSoon  •  Lowest: $lowestStr"
         findViewById<TextView>(R.id.tvSchedulePill).text = when {
-            !cfg.scheduleEnabled -> "IDLE"
-            cfg.intervalMinutes < 15L -> "FAST • ${cfg.intervalMinutes}m"
-            else -> "ECO • ${cfg.intervalMinutes}m"
+            !cfg.scheduleEnabled -> "⚡ RADAR IDLE"
+            cfg.intervalMinutes < 15L -> "⚡ LIVE EVERY ${cfg.intervalMinutes}M"
+            else -> "⚡ ECO EVERY ${cfg.intervalMinutes}M"
         }
         findViewById<TextView>(R.id.tvLastRun).text = store.getLastStatus()
 
@@ -469,7 +558,6 @@ class MainActivity : AppCompatActivity() {
                 startActivity(intent)
                 return
             } catch (_: Exception) {
-                // Try next URI or launch package main screen
             }
         }
         val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
@@ -618,14 +706,32 @@ class MainActivity : AppCompatActivity() {
         Thread {
             try {
                 val geo = MultiStoreChecker.reverseGeocodeIndia(loc.latitude, loc.longitude)
+                if (pendingGpsTriggerScan) {
+                    store.updateLocationQuick(geo.displayName, geo.pincode, loc.latitude, loc.longitude)
+                }
                 runOnUiThread {
                     etName.setText(geo.displayName)
                     if (geo.pincode.isNotBlank()) etPincode.setText(geo.pincode)
-                    Toast.makeText(this, "Saved ${geo.displayName}! Tap 'Save & Start Radar'.", Toast.LENGTH_SHORT).show()
+                    refreshDashboard()
+                    if (pendingGpsTriggerScan) {
+                        pendingGpsTriggerScan = false
+                        findViewById<Button>(R.id.btnScanNow).performClick()
+                    } else {
+                        Toast.makeText(this, "Saved ${geo.displayName}! Tap 'Save & Start Radar'.", Toast.LENGTH_SHORT).show()
+                    }
                 }
             } catch (_: Exception) {
+                if (pendingGpsTriggerScan) {
+                    store.updateLocationQuick("GPS Location", "", loc.latitude, loc.longitude)
+                }
                 runOnUiThread {
-                    Toast.makeText(this, "Coords filled! Tap 'Save & Start Radar'.", Toast.LENGTH_SHORT).show()
+                    refreshDashboard()
+                    if (pendingGpsTriggerScan) {
+                        pendingGpsTriggerScan = false
+                        findViewById<Button>(R.id.btnScanNow).performClick()
+                    } else {
+                        Toast.makeText(this, "Coords filled! Tap 'Save & Start Radar'.", Toast.LENGTH_SHORT).show()
+                    }
                 }
             }
         }.start()

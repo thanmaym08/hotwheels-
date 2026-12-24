@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="162dp"
+    android:layout_height="wrap_content"
+    android:layout_marginEnd="10dp"
+    android:background="@drawable/card_3d_highlight"
+    android:orientation="vertical"
+    android:padding="10dp">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="100dp"
+        android:background="@drawable/bg_studio_image"
+        android:padding="6dp">
+
+        <ImageView
+            android:id="@+id/ivComingSoonPhoto"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_car_placeholder" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|start"
+            android:background="@drawable/badge_coming_soon"
+            android:fontFamily="sans-serif-black"
+            android:text="COMING SOON"
+            android:textColor="#FBBF24"
+            android:textSize="8.5sp" />
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/tvComingSoonStore"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fontFamily="sans-serif-black"
+        android:paddingTop="6dp"
+        android:text="BLINKIT"
+        android:textColor="#F8CB46"
+        android:textSize="9.5sp" />
+
+    <TextView
+        android:id="@+id/tvComingSoonName"
+        android:layout_width="match_parent"
+        android:layout_height="34dp"
+        android:ellipsize="end"
+        android:fontFamily="sans-serif-medium"
+        android:maxLines="2"
+        android:paddingTop="2dp"
+        android:text="Hot Wheels Car"
+        android:textColor="#F8FAFC"
+        android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/tvComingSoonPrice"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fontFamily="sans-serif-black"
+        android:paddingTop="4dp"
+        android:text="₹179"
+        android:textColor="#FFB800"
+        android:textSize="14sp" />
+</LinearLayout>

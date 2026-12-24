@@ -75,7 +75,17 @@ def parse_search_response(payload: dict[str, Any]) -> list[Product]:
         inventory = int(data.get("inventory") or 0)
         is_sold_out = bool(data.get("is_sold_out", False))
         product_state = str(data.get("product_state") or "").lower()
-        in_stock = (not is_sold_out) and (inventory > 0 or product_state == "available")
+        stepper_v2 = data.get("stepper_data_v2") or {}
+        max_count = int(stepper_v2.get("max_count", inventory) if isinstance(stepper_v2, dict) else inventory)
+        cart_item = ((data.get("atc_action") or {}).get("add_to_cart") or {}).get("cart_item") or {}
+        unavail_qty = int(cart_item.get("unavailable_quantity") or 0)
+        in_stock = (
+            product_state == "available"
+            and (not is_sold_out)
+            and inventory > 0
+            and max_count > 0
+            and unavail_qty == 0
+        )
 
         products.append(
             Product(

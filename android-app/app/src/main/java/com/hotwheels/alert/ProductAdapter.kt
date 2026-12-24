@@ -1,6 +1,7 @@
 package com.hotwheels.alert
 
 import android.graphics.Color
+import android.graphics.Paint
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -45,70 +46,89 @@ class ProductAdapter(
 
     class ProductVH(itemView: View) : RecyclerView.ViewHolder(itemView) {
         private val ivPhoto: ImageView = itemView.findViewById(R.id.ivCarPhoto)
-        private val tvStoreBadge: TextView = itemView.findViewById(R.id.tvStoreBadge)
-        private val tvStockBadge: TextView = itemView.findViewById(R.id.tvStockBadge)
+        private val tvEtaPill: TextView = itemView.findViewById(R.id.tvEtaPill)
         private val tvRareBadge: TextView = itemView.findViewById(R.id.tvRareBadge)
+        private val tvDiscountBadge: TextView = itemView.findViewById(R.id.tvDiscountBadge)
+        private val tvStoreBadge: TextView = itemView.findViewById(R.id.tvStoreBadge)
+        private val tvVariantMeta: TextView = itemView.findViewById(R.id.tvVariantMeta)
         private val tvName: TextView = itemView.findViewById(R.id.tvCarName)
         private val tvPrice: TextView = itemView.findViewById(R.id.tvCarPrice)
+        private val tvMrp: TextView = itemView.findViewById(R.id.tvCarMrp)
         private val btnBuy: Button = itemView.findViewById(R.id.btnBuyNow)
 
         fun bind(product: StoreProduct, onBuyClick: (StoreProduct) -> Unit) {
             tvName.text = product.name
             tvPrice.text = MultiStoreChecker.formatPrice(product.price)
 
-            tvStoreBadge.text = product.store.uppercase()
-            when (product.store.lowercase()) {
-                "blinkit" -> {
-                    tvStoreBadge.setTextColor(Color.parseColor("#F8CB46"))
-                    tvStoreBadge.setBackgroundResource(R.drawable.badge_store_blinkit)
-                }
-                "firstcry" -> {
-                    tvStoreBadge.setTextColor(Color.parseColor("#C084FC"))
-                    tvStoreBadge.setBackgroundResource(R.drawable.badge_store_firstcry)
-                }
-                "toycra" -> {
-                    tvStoreBadge.setTextColor(Color.parseColor("#00B4FF"))
-                    tvStoreBadge.setBackgroundResource(R.drawable.badge_store_toycra)
-                }
-                else -> {
-                    tvStoreBadge.setTextColor(Color.parseColor("#FF5714"))
-                    tvStoreBadge.setBackgroundResource(R.drawable.badge_store_funcorp)
-                }
+            val mrpVal = product.mrp
+            if (mrpVal != null && mrpVal > product.price) {
+                tvMrp.visibility = View.VISIBLE
+                tvMrp.text = MultiStoreChecker.formatPrice(mrpVal)
+                tvMrp.paintFlags = tvMrp.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+            } else {
+                tvMrp.visibility = View.GONE
             }
 
-            when (product.status) {
-                StockStatus.IN_STOCK -> {
-                    tvStockBadge.text = "IN STOCK"
-                    tvStockBadge.setTextColor(Color.parseColor("#4ADE80"))
-                    tvStockBadge.setBackgroundResource(R.drawable.badge_in_stock)
-                }
-                StockStatus.COMING_SOON -> {
-                    tvStockBadge.text = "COMING SOON"
-                    tvStockBadge.setTextColor(Color.parseColor("#FBBF24"))
-                    tvStockBadge.setBackgroundResource(R.drawable.badge_coming_soon)
-                }
-                StockStatus.OUT_OF_STOCK -> {
-                    tvStockBadge.text = "SOLD OUT"
-                    tvStockBadge.setTextColor(Color.parseColor("#94A3B8"))
-                    tvStockBadge.setBackgroundResource(R.drawable.badge_out_stock)
-                }
+            val disc = product.discountPercent
+            if (disc >= 5) {
+                tvDiscountBadge.visibility = View.VISIBLE
+                tvDiscountBadge.text = "$disc% OFF"
+            } else {
+                tvDiscountBadge.visibility = View.GONE
+            }
+
+            tvStoreBadge.text = product.store.uppercase()
+            when (product.store.lowercase()) {
+                "blinkit" -> tvStoreBadge.setTextColor(Color.parseColor("#F8CB46"))
+                "firstcry" -> tvStoreBadge.setTextColor(Color.parseColor("#C084FC"))
+                "toycra" -> tvStoreBadge.setTextColor(Color.parseColor("#00B4FF"))
+                else -> tvStoreBadge.setTextColor(Color.parseColor("#FF5714"))
+            }
+
+            tvVariantMeta.text = product.variant.ifBlank {
+                if (product.isLocalStore) "Local" else "Pan-India"
+            }
+
+            tvEtaPill.text = when (product.status) {
+                StockStatus.COMING_SOON -> "COMING SOON"
+                StockStatus.OUT_OF_STOCK -> "OUT OF STOCK"
+                StockStatus.IN_STOCK -> if (product.etaText.isNotBlank()) "⚡ ${product.etaText}" else "⚡ IN STOCK"
             }
 
             if (product.isPriorityMatch || product.isRare) {
                 tvRareBadge.visibility = View.VISIBLE
-                tvRareBadge.text = if (product.isPriorityMatch) "PRIORITY" else "RARE"
+                tvRareBadge.text = if (product.isPriorityMatch) "VIP" else "RARE"
             } else {
                 tvRareBadge.visibility = View.GONE
             }
 
-            btnBuy.text = if (product.packageName.isNotEmpty()) "Open App ↗" else "Buy Now ↗"
+            when (product.status) {
+                StockStatus.IN_STOCK -> {
+                    itemView.alpha = 1.0f
+                    btnBuy.setBackgroundResource(R.drawable.btn_blinkit_buy)
+                    btnBuy.setTextColor(Color.WHITE)
+                    btnBuy.text = if (product.packageName.isNotEmpty()) "OPEN ↗" else "BUY ↗"
+                }
+                StockStatus.COMING_SOON -> {
+                    itemView.alpha = 0.96f
+                    btnBuy.setBackgroundResource(R.drawable.btn_coming_soon)
+                    btnBuy.setTextColor(Color.WHITE)
+                    btnBuy.text = "SOON"
+                }
+                StockStatus.OUT_OF_STOCK -> {
+                    itemView.alpha = 0.64f
+                    btnBuy.setBackgroundResource(R.drawable.btn_sold_out)
+                    btnBuy.setTextColor(Color.parseColor("#94A3B8"))
+                    btnBuy.text = "SOLD"
+                }
+            }
 
             if (product.imageUrl.isNotBlank()) {
                 ivPhoto.load(product.imageUrl) {
                     crossfade(true)
                     placeholder(R.drawable.ic_car_placeholder)
                     error(R.drawable.ic_car_placeholder)
-                    transformations(RoundedCornersTransformation(16f))
+                    transformations(RoundedCornersTransformation(14f))
                 }
             } else {
                 ivPhoto.setImageResource(R.drawable.ic_car_placeholder)

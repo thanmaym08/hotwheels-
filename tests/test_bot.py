@@ -47,17 +47,48 @@ def test_parse_search_response_filters_and_parses() -> None:
                         "product_state": "out_of_stock",
                     },
                 },
+                {
+                    "widget_type": "product_card_snippet_type_2",
+                    "data": {
+                        "product_id": "103",
+                        "name": {"text": "Hot Wheels Dessert Drifter"},
+                        "brand_name": {"text": "Hot Wheels"},
+                        "normal_price": {"text": "₹179"},
+                        "mrp": {"text": "₹179"},
+                        "inventory": 1,
+                        "is_sold_out": False,
+                        "product_state": "coming_soon",
+                    },
+                },
+                {
+                    "widget_type": "product_card_snippet_type_2",
+                    "data": {
+                        "product_id": "104",
+                        "name": {"text": "Hot Wheels Nissan Skyline"},
+                        "brand_name": {"text": "Hot Wheels"},
+                        "normal_price": {"text": "₹179"},
+                        "mrp": {"text": "₹179"},
+                        "inventory": 1,
+                        "is_sold_out": False,
+                        "product_state": "available",
+                        "stepper_data_v2": {"max_count": 0},
+                    },
+                },
             ]
         },
     }
 
     products = parse_search_response(payload)
-    assert len(products) == 2
+    assert len(products) == 4
     assert products[0].product_id == "101"
     assert products[0].in_stock is True
     assert products[0].price == 299.0
     assert products[1].product_id == "102"
     assert products[1].in_stock is False
+    assert products[2].product_id == "103"
+    assert products[2].in_stock is False
+    assert products[3].product_id == "104"
+    assert products[3].in_stock is False
 
 
 def test_filter_products_brand_price_and_keywords() -> None:
