@@ -95,6 +95,44 @@ class ConfigStore(context: Context) {
         return prefs.getString("last_status", "Not run yet.") ?: "Not run yet."
     }
 
+    fun saveLastProducts(products: List<BlinkitProduct>) {
+        val arr = org.json.JSONArray()
+        for (p in products) {
+            arr.put(
+                JSONObject()
+                    .put("id", p.id)
+                    .put("name", p.name)
+                    .put("brand", p.brand)
+                    .put("price", p.price)
+                    .put("in_stock", p.inStock),
+            )
+        }
+        prefs.edit().putString("last_products_json", arr.toString()).apply()
+    }
+
+    fun getLastProducts(): List<BlinkitProduct> {
+        val raw = prefs.getString("last_products_json", null) ?: return emptyList()
+        return try {
+            val arr = org.json.JSONArray(raw)
+            val list = mutableListOf<BlinkitProduct>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.getJSONObject(i)
+                list.add(
+                    BlinkitProduct(
+                        id = obj.getString("id"),
+                        name = obj.getString("name"),
+                        brand = obj.optString("brand", "Hot Wheels"),
+                        price = obj.getDouble("price"),
+                        inStock = obj.getBoolean("in_stock"),
+                    ),
+                )
+            }
+            list
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
     fun getProductState(productId: String): ProductState? {
         val raw = statePrefs.getString(productId, null) ?: return null
         return try {

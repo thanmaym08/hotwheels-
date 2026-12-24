@@ -52,7 +52,9 @@ object BlinkitChecker {
             val withinPrice = cfg.maxPrice == null || p.price <= cfg.maxPrice
             val matchesKeywords = cfg.keywords.isEmpty() || cfg.keywords.any { haystack.contains(it) }
             isHotWheels && withinPrice && matchesKeywords
-        }
+        }.sortedWith(compareByDescending<BlinkitProduct> { it.inStock }.thenBy { it.price })
+
+        store.saveLastProducts(matched)
 
         val alerts = mutableListOf<AlertItem>()
         for (p in matched) {
@@ -184,6 +186,10 @@ object BlinkitChecker {
         return if (value % 1.0 == 0.0) "₹${value.toInt()}" else "₹${"%.2f".format(value)}"
     }
 
+    fun productUrl(productId: String): String {
+        return "https://blinkit.com/prn/-/prid/$productId"
+    }
+
     private fun formatTelegramHtml(addressName: String, alerts: List<AlertItem>): String {
         val sb = StringBuilder()
         val safeAddr = Html.escapeHtml(addressName)
@@ -191,16 +197,17 @@ object BlinkitChecker {
             .append("! ").append(alerts.size).append(" new</b>\n\n")
         for (item in alerts) {
             val safeName = Html.escapeHtml(item.product.name)
+            val link = productUrl(item.product.id)
             val priceStr = formatPrice(item.product.price)
             val detail = if (item.previousPrice != null && item.reason.contains("price")) {
                 "${item.reason}, was ${formatPrice(item.previousPrice)}"
             } else {
                 item.reason
             }
-            sb.append("- ").append(safeName).append(" <b>").append(priceStr)
-                .append("</b> (").append(detail).append(")\n")
+            sb.append("- <a href=\"").append(link).append("\">").append(safeName).append("</a> <b>")
+                .append(priceStr).append("</b> (").append(detail).append(")\n")
         }
-        sb.append("\nhttps://blinkit.com/s/?q=hot%20wheels")
+        sb.append("\n<a href=\"https://blinkit.com/s/?q=hot%20wheels\">View all on Blinkit</a>")
         return sb.toString()
     }
 
@@ -244,7 +251,12 @@ object BlinkitChecker {
             manager.createNotificationChannel(channel)
         }
 
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://blinkit.com/s/?q=hot%20wheels"))
+        val targetUrl = if (alerts.size == 1) {
+            productUrl(alerts.first().product.id)
+        } else {
+            "https://blinkit.com/s/?q=hot%20wheels"
+        }
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl))
         val pendingIntent = PendingIntent.getActivity(
             context,
             0,

@@ -1,12 +1,18 @@
 package com.hotwheels.alert
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -129,6 +135,10 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Background schedule stopped.", Toast.LENGTH_SHORT).show()
         }
 
+        findViewById<TextView>(R.id.tvOpenBlinkitSearch).setOnClickListener {
+            openUrl("https://blinkit.com/s/?q=hot%20wheels")
+        }
+
         findViewById<Button>(R.id.btnTestTelegram).setOnClickListener {
             val token = etBotToken.text.toString().trim()
             val chatId = etChatId.text.toString().trim()
@@ -176,6 +186,49 @@ class MainActivity : AppCompatActivity() {
         val cfg = store.loadConfig()
         val stateLabel = if (cfg.scheduleEnabled) "ACTIVE (every ${cfg.intervalMinutes}m)" else "STOPPED"
         tvStatus.text = "Schedule: $stateLabel\nLast run: ${store.getLastStatus()}"
+        renderProductsList()
+    }
+
+    private fun renderProductsList() {
+        val container = findViewById<LinearLayout>(R.id.llProductsContainer)
+        val emptyView = findViewById<TextView>(R.id.tvEmptyCars)
+        val products = store.getLastProducts()
+
+        container.removeAllViews()
+        if (products.isEmpty()) {
+            emptyView.visibility = View.VISIBLE
+            return
+        }
+        emptyView.visibility = View.GONE
+
+        val inflater = LayoutInflater.from(this)
+        for (p in products) {
+            val card = inflater.inflate(R.layout.item_product_card, container, false)
+            card.findViewById<TextView>(R.id.tvCarName).text = p.name
+
+            val priceText = if (p.price % 1.0 == 0.0) "₹${p.price.toInt()}" else "₹${"%.2f".format(p.price)}"
+            card.findViewById<TextView>(R.id.tvCarPrice).text = priceText
+
+            val badge = card.findViewById<TextView>(R.id.tvStockBadge)
+            if (p.inStock) {
+                badge.text = "IN STOCK"
+                badge.setTextColor(Color.parseColor("#4ADE80"))
+                badge.setBackgroundResource(R.drawable.badge_in_stock)
+            } else {
+                badge.text = "OUT OF STOCK"
+                badge.setTextColor(Color.parseColor("#94A3B8"))
+                badge.setBackgroundResource(R.drawable.badge_out_stock)
+            }
+
+            card.findViewById<Button>(R.id.btnBuyBlinkit).setOnClickListener {
+                openUrl(BlinkitChecker.productUrl(p.id))
+            }
+            container.addView(card)
+        }
+    }
+
+    private fun openUrl(url: String) {
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     }
 
     private fun requestNotificationPermissionIfNeeded() {

@@ -27,14 +27,15 @@ def format_alerts_message(address_name: str, query: str, alerts: list[AlertEvent
     for event in alerts:
         p = event.product
         safe_name = html.escape(p.name)
+        product_url = f"https://blinkit.com/prn/-/prid/{p.product_id}"
         price_str = format_price(p.price)
         extra = event.reason
         if event.previous_price is not None and event.reason in {"price drop", "new lowest price"}:
             extra = f"{event.reason}, was {format_price(event.previous_price)}"
-        lines.append(f"- {safe_name} <b>{price_str}</b> ({extra})")
+        lines.append(f'- <a href="{product_url}">{safe_name}</a> <b>{price_str}</b> ({extra})')
 
     search_url = f"https://blinkit.com/s/?q={quote(query)}"
-    lines.append(f"\n{search_url}")
+    lines.append(f'\n<a href="{search_url}">View all on Blinkit</a>')
     return "\n".join(lines)
 
 
