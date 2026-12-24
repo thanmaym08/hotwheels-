@@ -42,7 +42,19 @@ Watches Blinkit for Hot Wheels die-cast cars at one or more delivery coordinates
 
 > **Important Note on Blinkit IP Blocking:** Blinkit frequently blocks foreign and datacenter IPs (AWS/GCP/Render/Railway) with HTTP `403`.
 
-1. **Best Lightweight Phone Option (Free, Indian IP, Low RAM/Storage): Termux on Android**
+1. **Lightweight Android App (`android-app/`, Recommended for Phone):**
+   - Uses Android `WorkManager` so it uses **0 MB RAM** between checks and wakes up only for a few seconds every **15 / 30 / 60+ minutes** (configurable in the app).
+   - Sends **local Android notifications** (tap to open Blinkit) and optional **Telegram alerts**.
+   - **Download APK from GitHub:** Go to the **Actions** tab -> **Build Android APK** -> download the `hotwheels-alert-debug-apk` artifact and install it on your Android phone.
+   - **Information you enter in the app:**
+     - **Address Name** (e.g., `Home`)
+     - **Latitude & Longitude** (Google Maps -> right-click or long-press your building -> copy coordinates)
+     - **Refresh Interval (minutes)** (15m minimum, 30m, 60m, or any custom number >= 15)
+     - **Active Hours** (optional, e.g., `7` to `23` to sleep overnight)
+     - **Max Price / Keywords** (optional filters)
+     - **Telegram Bot Token & Chat ID** (optional; leave blank if you only want local phone notifications)
+
+2. **Termux on Android (Python CLI):**
    - Install **Termux** (from F-Droid), then:
      ```bash
      pkg update && pkg install python git

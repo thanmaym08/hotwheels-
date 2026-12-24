@@ -1,0 +1,173 @@
+package com.hotwheels.alert
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.widget.Button
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import androidx.work.Constraints
+import androidx.work.Data
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import java.util.concurrent.TimeUnit
+
+class MainActivity : AppCompatActivity() {
+
+    private val workName = "hotwheels_periodic_check"
+    private lateinit var store: ConfigStore
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+        store = ConfigStore(this)
+
+        requestNotificationPermissionIfNeeded()
+
+        val etAddressName = findViewById<EditText>(R.id.etAddressName)
+        val etLat = findViewById<EditText>(R.id.etLat)
+        val etLon = findViewById<EditText>(R.id.etLon)
+        val etInterval = findViewById<EditText>(R.id.etInterval)
+        val cbActiveHours = findViewById<CheckBox>(R.id.cbActiveHours)
+        val etStartHour = findViewById<EditText>(R.id.etStartHour)
+        val etEndHour = findViewById<EditText>(R.id.etEndHour)
+        val etMaxPrice = findViewById<EditText>(R.id.etMaxPrice)
+        val etKeywords = findViewById<EditText>(R.id.etKeywords)
+        val etBotToken = findViewById<EditText>(R.id.etBotToken)
+        val etChatId = findViewById<EditText>(R.id.etChatId)
+        val tvStatus = findViewById<TextView>(R.id.tvStatus)
+
+        val cfg = store.loadConfig()
+        etAddressName.setText(cfg.addressName)
+        etLat.setText(cfg.lat.toString())
+        etLon.setText(cfg.lon.toString())
+        etInterval.setText(cfg.intervalMinutes.toString())
+        cbActiveHours.isChecked = cfg.activeHoursEnabled
+        etStartHour.setText(cfg.startHour.toString())
+        etEndHour.setText(cfg.endHour.toString())
+        etMaxPrice.setText(cfg.maxPrice?.toInt()?.toString().orEmpty())
+        etKeywords.setText(cfg.keywords.joinToString(", "))
+        etBotToken.setText(cfg.telegramBotToken)
+        etChatId.setText(cfg.telegramChatId)
+        refreshStatusText(tvStatus)
+
+        findViewById<Button>(R.id.btn15m).setOnClickListener { etInterval.setText("15") }
+        findViewById<Button>(R.id.btn30m).setOnClickListener { etInterval.setText("30") }
+        findViewById<Button>(R.id.btn60m).setOnClickListener { etInterval.setText("60") }
+
+        fun saveCurrentInputs(scheduleEnabled: Boolean): Long? {
+            val latVal = etLat.text.toString().toDoubleOrNull()
+            val lonVal = etLon.text.toString().toDoubleOrNull()
+            if (latVal == null || lonVal == null) {
+                Toast.makeText(this, "Enter valid Latitude and Longitude.", Toast.LENGTH_SHORT).show()
+                return null
+            }
+
+            val rawInterval = etInterval.text.toString().toLongOrNull() ?: 30L
+            val interval = rawInterval.coerceAtLeast(15L)
+            if (rawInterval < 15L) {
+                etInterval.setText("15")
+                Toast.makeText(this, "Android minimum interval is 15 min.", Toast.LENGTH_SHORT).show()
+            }
+
+            val startHr = (etStartHour.text.toString().toIntOrNull() ?: 7).coerceIn(0, 23)
+            val endHr = (etEndHour.text.toString().toIntOrNull() ?: 23).coerceIn(0, 23)
+
+            store.saveConfig(
+                addressName = etAddressName.text.toString(),
+                lat = latVal.toString(),
+                lon = lonVal.toString(),
+                intervalMinutes = interval,
+                activeHoursEnabled = cbActiveHours.isChecked,
+                startHour = startHr,
+                endHour = endHr,
+                maxPrice = etMaxPrice.text.toString(),
+                keywords = etKeywords.text.toString(),
+                telegramBotToken = etBotToken.text.toString(),
+                telegramChatId = etChatId.text.toString(),
+                scheduleEnabled = scheduleEnabled,
+            )
+            return interval
+        }
+
+        findViewById<Button>(R.id.btnSaveStart).setOnClickListener {
+            val interval = saveCurrentInputs(scheduleEnabled = true) ?: return@setOnClickListener
+            schedulePeriodicCheck(interval)
+            refreshStatusText(tvStatus)
+            Toast.makeText(this, "Scheduled every $interval min.", Toast.LENGTH_SHORT).show()
+        }
+
+        findViewById<Button>(R.id.btnCheckNow).setOnClickListener {
+            saveCurrentInputs(scheduleEnabled = store.loadConfig().scheduleEnabled) ?: return@setOnClickListener
+            val request = OneTimeWorkRequestBuilder<StockCheckWorker>()
+                .setInputData(Data.Builder().putBoolean("force", true).build())
+                .build()
+            val wm = WorkManager.getInstance(this)
+            wm.enqueue(request)
+            wm.getWorkInfoByIdLiveData(request.id).observe(this) { info ->
+                if (info != null && info.state.isFinished) {
+                    refreshStatusText(tvStatus)
+                }
+            }
+            Toast.makeText(this, "Checking Blinkit now...", Toast.LENGTH_SHORT).show()
+        }
+
+        findViewById<Button>(R.id.btnStop).setOnClickListener {
+            WorkManager.getInstance(this).cancelUniqueWork(workName)
+            store.setScheduleEnabled(false)
+            refreshStatusText(tvStatus)
+            Toast.makeText(this, "Background schedule stopped.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun schedulePeriodicCheck(intervalMinutes: Long) {
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+
+        val request = PeriodicWorkRequestBuilder<StockCheckWorker>(
+            intervalMinutes,
+            TimeUnit.MINUTES,
+        )
+            .setConstraints(constraints)
+            .build()
+
+        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+            workName,
+            ExistingPeriodicWorkPolicy.UPDATE,
+            request,
+        )
+    }
+
+    private fun refreshStatusText(tvStatus: TextView) {
+        val cfg = store.loadConfig()
+        val stateLabel = if (cfg.scheduleEnabled) "ACTIVE (every ${cfg.intervalMinutes}m)" else "STOPPED"
+        tvStatus.text = "Schedule: $stateLabel\nLast run: ${store.getLastStatus()}"
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                ActivityCompat.requestPermissions(
+                    this,
+                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                    101,
+                )
+            }
+        }
+    }
+}
