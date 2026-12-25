@@ -46,6 +46,7 @@ class ComingSoonAdapter(
                     "blinkit" -> Color.parseColor("#9A6700")
                     "zepto" -> Color.parseColor("#6D28D9")
                     "instamart" -> Color.parseColor("#EA580C")
+                    "firstcry" -> Color.parseColor("#7E22CE")
                     else -> Color.parseColor("#4D7C0F")
                 },
             )

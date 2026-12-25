@@ -128,12 +128,13 @@ class MainActivity : AppCompatActivity() {
         val chipStatusComingSoon = findViewById<Button>(R.id.chipStatusComingSoon)
         val chipStatusRare = findViewById<Button>(R.id.chipStatusRare)
 
-        // Store filter chips (Blinkit, Zepto, Instamart, BigBasket)
+        // Store filter chips (Blinkit, Zepto, Instamart, BigBasket, FirstCry)
         val chipAll = findViewById<Button>(R.id.chipAll)
         val chipBlinkit = findViewById<Button>(R.id.chipBlinkit)
         val chipZepto = findViewById<Button>(R.id.chipZepto)
         val chipInstamart = findViewById<Button>(R.id.chipInstamart)
         val chipBigBasket = findViewById<Button>(R.id.chipBigBasket)
+        val chipFirstCry = findViewById<Button>(R.id.chipFirstCry)
 
         fun styleChip(btn: Button, selected: Boolean, activeBg: Int, defaultTextColor: Int) {
             if (selected) {
@@ -156,6 +157,7 @@ class MainActivity : AppCompatActivity() {
             styleChip(chipZepto, selectedStoreFilter == "Zepto", R.drawable.btn_3d_primary, Color.parseColor("#6D28D9"))
             styleChip(chipInstamart, selectedStoreFilter == "Instamart", R.drawable.btn_3d_primary, Color.parseColor("#EA580C"))
             styleChip(chipBigBasket, selectedStoreFilter == "BigBasket", R.drawable.btn_3d_primary, Color.parseColor("#4D7C0F"))
+            styleChip(chipFirstCry, selectedStoreFilter == "FirstCry", R.drawable.btn_3d_primary, Color.parseColor("#7E22CE"))
         }
 
         chipStatusAll.setOnClickListener { selectedStatusFilter = "ALL"; updateFilterChipVisuals(); refreshDashboard() }
@@ -168,6 +170,7 @@ class MainActivity : AppCompatActivity() {
         chipZepto.setOnClickListener { selectedStoreFilter = "Zepto"; updateFilterChipVisuals(); refreshDashboard() }
         chipInstamart.setOnClickListener { selectedStoreFilter = "Instamart"; updateFilterChipVisuals(); refreshDashboard() }
         chipBigBasket.setOnClickListener { selectedStoreFilter = "BigBasket"; updateFilterChipVisuals(); refreshDashboard() }
+        chipFirstCry.setOnClickListener { selectedStoreFilter = "FirstCry"; updateFilterChipVisuals(); refreshDashboard() }
 
         // Radar Setup fields
         val etAddressSearch = findViewById<EditText>(R.id.etAddressSearch)
@@ -179,6 +182,7 @@ class MainActivity : AppCompatActivity() {
         val cbZepto = findViewById<CheckBox>(R.id.cbStoreZepto)
         val cbInstamart = findViewById<CheckBox>(R.id.cbStoreInstamart)
         val cbBigBasket = findViewById<CheckBox>(R.id.cbStoreBigBasket)
+        val cbFirstCry = findViewById<CheckBox>(R.id.cbStoreFirstCry)
         val cbActiveHours = findViewById<CheckBox>(R.id.cbActiveHours)
         val etStartHour = findViewById<EditText>(R.id.etStartHour)
         val etEndHour = findViewById<EditText>(R.id.etEndHour)
@@ -236,6 +240,7 @@ class MainActivity : AppCompatActivity() {
             cbZepto.isChecked = c.enableZepto
             cbInstamart.isChecked = c.enableInstamart
             cbBigBasket.isChecked = c.enableBigBasket
+            cbFirstCry.isChecked = c.enableFirstCry
             cbActiveHours.isChecked = c.activeHoursEnabled
             etStartHour.setText(c.startHour.toString())
             etEndHour.setText(c.endHour.toString())
@@ -253,12 +258,12 @@ class MainActivity : AppCompatActivity() {
         fun runFullForegroundScan() {
             val cfg = store.loadConfig()
             swipeRefresh.isRefreshing = true
-            Toast.makeText(this, "Scanning Blinkit, Zepto, Instamart & BigBasket...", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Scanning Blinkit, Zepto, Instamart, BigBasket & FirstCry...", Toast.LENGTH_SHORT).show()
 
             val allCollected = mutableListOf<StoreProduct>()
             val scanErrors = mutableListOf<String>()
 
-            // 1. Run Blinkit API (6 pages + specific watchlist car searches) in background thread
+            // 1. Run Blinkit API + FirstCry in background thread
             Thread {
                 if (cfg.enableBlinkit) {
                     try {
@@ -266,6 +271,14 @@ class MainActivity : AppCompatActivity() {
                         synchronized(allCollected) { allCollected.addAll(blinkitItems) }
                     } catch (e: Exception) {
                         synchronized(scanErrors) { scanErrors.add("Blinkit: ${e.message}") }
+                    }
+                }
+                if (cfg.enableFirstCry) {
+                    try {
+                        val fcItems = MultiStoreChecker.fetchFirstCry(cfg.pincode)
+                        synchronized(allCollected) { allCollected.addAll(fcItems) }
+                    } catch (e: Exception) {
+                        synchronized(scanErrors) { scanErrors.add("FirstCry: ${e.message}") }
                     }
                 }
 
@@ -437,6 +450,7 @@ class MainActivity : AppCompatActivity() {
                 enableZepto = cbZepto.isChecked,
                 enableInstamart = cbInstamart.isChecked,
                 enableBigBasket = cbBigBasket.isChecked,
+                enableFirstCry = cbFirstCry.isChecked,
             )
             return selectedIntervalMinutes
         }
@@ -482,7 +496,7 @@ class MainActivity : AppCompatActivity() {
             }.start()
         }
 
-        // Quick Apps Launchers (ONLY Blinkit, Zepto, Instamart, BigBasket)
+        // Quick Apps Launchers (Blinkit, Zepto, Instamart, BigBasket, FirstCry)
         findViewById<Button>(R.id.btnOpenBlinkitApp).setOnClickListener {
             openNativeAppOrBrowser(
                 title = "Blinkit",
@@ -524,6 +538,17 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnBbWebLoc).setOnClickListener {
             openStoreBrowser("BigBasket", "https://www.bigbasket.com/ps/?q=hot+wheels")
         }
+        findViewById<Button>(R.id.btnOpenFirstCryApp).setOnClickListener {
+            openNativeAppOrBrowser(
+                title = "FirstCry",
+                packageName = "fc.admin.fcp",
+                deepLink = "https://www.firstcry.com/search?q=hot%20wheels",
+                webUrl = "https://www.firstcry.com/search?q=hot%20wheels",
+            )
+        }
+        findViewById<Button>(R.id.btnFirstCryWebLoc).setOnClickListener {
+            openStoreBrowser("FirstCry", "https://www.firstcry.com/search?q=hot%20wheels")
+        }
 
         updateFilterChipVisuals()
         refreshDashboard()
@@ -551,7 +576,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshDashboard() {
         val cfg = store.loadConfig()
-        val allowedStores = setOf("Blinkit", "Zepto", "Instamart", "BigBasket")
+        val allowedStores = setOf("Blinkit", "Zepto", "Instamart", "BigBasket", "FirstCry")
         val allProducts = store.getLastProducts().filter { it.store in allowedStores }
 
         val comingSoonList = allProducts.filter { p ->
@@ -588,7 +613,11 @@ class MainActivity : AppCompatActivity() {
         val lowestStr = if (lowestInStock != null) MultiStoreChecker.formatPrice(lowestInStock) else "--"
 
         val pinLabel = if (cfg.pincode.isNotBlank()) " • ${cfg.pincode}" else ""
-        findViewById<TextView>(R.id.tvLocationHeader).text = "${cfg.addressName}$pinLabel ▾"
+        findViewById<TextView>(R.id.tvLocationHeader).text = if (store.hasUserSetLocation()) {
+            "${cfg.addressName}$pinLabel ▾"
+        } else {
+            "Tap to Set Your Location ▾"
+        }
         findViewById<TextView>(R.id.tvHeroStats).text =
             "Live: ${inStockProducts.size}  •  Coming Soon: $totalComingSoon  •  Lowest: $lowestStr"
         findViewById<TextView>(R.id.tvSchedulePill).text = when {

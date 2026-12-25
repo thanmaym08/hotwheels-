@@ -82,6 +82,7 @@ class ProductAdapter(
                 "blinkit" -> tvStoreBadge.setTextColor(Color.parseColor("#9A6700"))
                 "zepto" -> tvStoreBadge.setTextColor(Color.parseColor("#6D28D9"))
                 "instamart" -> tvStoreBadge.setTextColor(Color.parseColor("#EA580C"))
+                "firstcry" -> tvStoreBadge.setTextColor(Color.parseColor("#7E22CE"))
                 else -> tvStoreBadge.setTextColor(Color.parseColor("#4D7C0F"))
             }
 

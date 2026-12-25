@@ -45,7 +45,7 @@
             android:layout_marginTop="10dp"
             android:fontFamily="sans-serif-medium"
             android:gravity="center"
-            android:text="BLINKIT  •  ZEPTO  •  INSTAMART  •  BIGBASKET"
+            android:text="BLINKIT  •  ZEPTO  •  INSTAMART  •  BIGBASKET  •  FIRSTCRY"
             android:textColor="#475569"
             android:textSize="11.5sp" />
     </LinearLayout>

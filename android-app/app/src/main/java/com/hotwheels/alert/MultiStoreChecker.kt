@@ -37,6 +37,8 @@ object MultiStoreChecker {
     private const val STD_CHANNEL_ID = "hotwheels_alerts"
     private const val MOBILE_UA =
         "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+    private const val DESKTOP_UA =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     private val PRICE_REGEX = Regex("[\\d,]+(?:\\.\\d+)?")
 
     private val RARE_KEYWORDS = listOf(
@@ -83,10 +85,18 @@ object MultiStoreChecker {
                 errors.add("Blinkit: ${e.message}")
             }
         }
+        if (cfg.enableFirstCry) {
+            try {
+                fetched.addAll(fetchFirstCry(cfg.pincode))
+            } catch (e: Exception) {
+                errors.add("FirstCry: ${e.message}")
+            }
+        }
 
-        // Preserve latest WebView-scanned items from Zepto / Instamart / BigBasket if Blinkit ran in background
+        // Preserve latest WebView-scanned items from Zepto / Instamart / BigBasket if running in background
         val previousOtherStores = store.getLastProducts().filter {
             !it.store.equals("Blinkit", ignoreCase = true) &&
+                !it.store.equals("FirstCry", ignoreCase = true) &&
                 ((it.store.equals("Zepto", true) && cfg.enableZepto) ||
                     (it.store.equals("Instamart", true) && cfg.enableInstamart) ||
                     (it.store.equals("BigBasket", true) && cfg.enableBigBasket))
@@ -385,6 +395,17 @@ object MultiStoreChecker {
                         ?.optString("text")
                         ?.trim()
                         .orEmpty()
+                    val ctaStyle = data.optJSONObject("cta")?.optString("style")?.lowercase().orEmpty()
+                    val badgesRaw = data.optJSONArray("product_badges")?.toString()?.lowercase().orEmpty()
+                    val overlayRaw = data.optString("overlay_text", "").lowercase()
+                    val hasComingSoonHint = state == "coming_soon" ||
+                        state == "upcoming" ||
+                        state == "notify_me" ||
+                        ctaStyle.contains("notify") ||
+                        ctaStyle.contains("coming") ||
+                        badgesRaw.contains("coming soon") ||
+                        overlayRaw.contains("coming soon")
+
                     val etaDisplay = when {
                         badgeEta.equals("earliest", ignoreCase = true) -> "12 mins"
                         badgeEta.isNotBlank() -> badgeEta
@@ -392,8 +413,7 @@ object MultiStoreChecker {
                     }
 
                     val status = when {
-                        state == "coming_soon" || state == "upcoming" || state == "notify_me" ->
-                            StockStatus.COMING_SOON
+                        hasComingSoonHint -> StockStatus.COMING_SOON
                         state == "available" && !soldOut && inventory > 0 && maxCount > 0 && unavailQty == 0 ->
                             StockStatus.IN_STOCK
                         else ->
@@ -429,6 +449,88 @@ object MultiStoreChecker {
             }
             nextUrl = nextPageCandidate
         }
+    }
+
+    fun fetchFirstCry(pincode: String): List<StoreProduct> {
+        val urls = listOf(
+            "https://www.firstcry.com/hotwheels/5/0/113?sort=NewArrival&q=ard-hot%20wheels",
+            "https://www.firstcry.com/search?q=hot%20wheels",
+        )
+        val results = mutableListOf<StoreProduct>()
+        val seen = HashSet<String>()
+
+        for (url in urls) {
+            val reqBuilder = Request.Builder()
+                .url(url)
+                .get()
+                .header("User-Agent", DESKTOP_UA)
+                .header("Accept", "text/html,application/xhtml+xml")
+                .header("Accept-Language", "en-US,en;q=0.9")
+
+            if (pincode.isNotBlank()) {
+                reqBuilder.header("Cookie", "globalPincode=$pincode;")
+            }
+
+            client.newCall(reqBuilder.build()).execute().use { resp ->
+                if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
+                val htmlStr = resp.body?.string() ?: return@use
+                val blocks = htmlStr.split("class=\"list_block")
+                for (b in blocks.drop(1)) {
+                    val headerChunk = b.take(160)
+                    val isOut = headerChunk.contains("data-outstock=\"true\"")
+                    val pidMatch = Regex("listingpg-(\\d+)").find(b) ?: continue
+                    val pid = pidMatch.groupValues[1]
+                    if (!seen.add(pid)) continue
+
+                    val titleMatch = Regex("aria-label=\"([^\"]+)\"").find(b) ?: continue
+                    val title = Html.fromHtml(titleMatch.groupValues[1], Html.FROM_HTML_MODE_LEGACY).toString().trim()
+
+                    val saleMatch = Regex("aria-label=\"Sale price RS ([\\d.,]+)\"").find(b)
+                    val regMatch = Regex("aria-label=\"Regular price RS ([\\d.,]+)\"").find(b)
+                    val price = parsePrice(saleMatch?.groupValues?.get(1) ?: regMatch?.groupValues?.get(1)) ?: continue
+                    val mrp = parsePrice(regMatch?.groupValues?.get(1))
+
+                    val hrefMatch = Regex("href='([^']*product-detail[^']*)'").find(b)
+                        ?: Regex("href=\"([^\"]*product-detail[^\"]*)\"").find(b)
+                    var buyUrl = hrefMatch?.groupValues?.get(1)?.trim()
+                        ?: "https://www.firstcry.com/search?q=hot%20wheels"
+                    if (buyUrl.startsWith("//")) buyUrl = "https:$buyUrl"
+
+                    val imgMatch = Regex("<img[^>]+src=\"([^\"]+)\"").find(b)
+                    var imgUrl = imgMatch?.groupValues?.get(1)?.trim().orEmpty()
+                    if (imgUrl.startsWith("//")) imgUrl = "https:$imgUrl"
+
+                    val lowerTitle = title.lowercase()
+                    val status = when {
+                        !isOut -> StockStatus.IN_STOCK
+                        lowerTitle.contains("coming soon") || b.contains("Coming Soon", ignoreCase = true) || b.contains("Notify Me", ignoreCase = true) ->
+                            StockStatus.COMING_SOON
+                        else -> StockStatus.OUT_OF_STOCK
+                    }
+
+                    val etaLabel = if (pincode.isNotBlank()) "PIN $pincode" else "FirstCry"
+                    results.add(
+                        StoreProduct(
+                            store = "FirstCry",
+                            id = pid,
+                            name = title,
+                            brand = "Hot Wheels",
+                            price = price,
+                            mrp = mrp,
+                            variant = "1 pc",
+                            etaText = etaLabel,
+                            status = status,
+                            imageUrl = imgUrl,
+                            buyUrl = buyUrl,
+                            deepLinkUrl = buyUrl,
+                            packageName = "fc.admin.fcp",
+                            isLocalStore = true,
+                        ),
+                    )
+                }
+            }
+        }
+        return results
     }
 
     private fun collectProductObjects(node: Any?, out: MutableList<JSONObject>) {

@@ -13,6 +13,7 @@
         <package android:name="in.swiggy.android" />
         <package android:name="com.zeptonow.app" />
         <package android:name="com.bigbasket.mobileapp" />
+        <package android:name="fc.admin.fcp" />
     </queries>
 
     <application

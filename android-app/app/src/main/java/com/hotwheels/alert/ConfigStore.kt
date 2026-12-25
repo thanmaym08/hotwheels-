@@ -59,6 +59,7 @@ data class AppConfig(
     val enableZepto: Boolean,
     val enableInstamart: Boolean,
     val enableBigBasket: Boolean,
+    val enableFirstCry: Boolean,
 )
 
 data class ProductState(
@@ -100,7 +101,12 @@ class ConfigStore(context: Context) {
             enableZepto = prefs.getBoolean("enable_zepto", true),
             enableInstamart = prefs.getBoolean("enable_instamart", true),
             enableBigBasket = prefs.getBoolean("enable_bigbasket", true),
+            enableFirstCry = prefs.getBoolean("enable_firstcry", true),
         )
+    }
+
+    fun hasUserSetLocation(): Boolean {
+        return prefs.getBoolean("user_set_location", false)
     }
 
     fun saveConfig(
@@ -123,6 +129,7 @@ class ConfigStore(context: Context) {
         enableZepto: Boolean,
         enableInstamart: Boolean,
         enableBigBasket: Boolean,
+        enableFirstCry: Boolean,
     ) {
         val oldLat = prefs.getString("lat", "")
         val oldLon = prefs.getString("lon", "")
@@ -133,6 +140,7 @@ class ConfigStore(context: Context) {
 
         val locationChanged = oldLat != newLat || oldLon != newLon || oldPin != newPin
         val editor = prefs.edit()
+            .putBoolean("user_set_location", true)
             .putString("address_name", addressName.trim().ifEmpty { "Saved Location" })
             .putString("pincode", newPin)
             .putString("lat", newLat)
@@ -152,6 +160,7 @@ class ConfigStore(context: Context) {
             .putBoolean("enable_zepto", enableZepto)
             .putBoolean("enable_instamart", enableInstamart)
             .putBoolean("enable_bigbasket", enableBigBasket)
+            .putBoolean("enable_firstcry", enableFirstCry)
 
         if (locationChanged) {
             editor.remove("last_products_json")
@@ -162,6 +171,7 @@ class ConfigStore(context: Context) {
 
     fun updateLocationQuick(addressName: String, pincode: String, lat: Double, lon: Double) {
         prefs.edit()
+            .putBoolean("user_set_location", true)
             .putString("address_name", addressName.trim().ifEmpty { "Saved Location" })
             .putString("pincode", pincode.trim())
             .putString("lat", "%.6f".format(lat))

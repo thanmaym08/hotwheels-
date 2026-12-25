@@ -91,8 +91,19 @@ def parse_search_response(payload: dict[str, Any]) -> list[Product]:
         max_count = int(stepper_v2.get("max_count", inventory) if isinstance(stepper_v2, dict) else inventory)
         cart_item = ((data.get("atc_action") or {}).get("add_to_cart") or {}).get("cart_item") or {}
         unavail_qty = int(cart_item.get("unavailable_quantity") or 0)
+        cta_style = str((data.get("cta") or {}).get("style") or "").lower()
+        badges_str = str(data.get("product_badges") or "").lower()
+        overlay_str = str(data.get("overlay_text") or "").lower()
+        is_coming_soon = (
+            product_state in {"coming_soon", "upcoming", "notify_me"}
+            or "coming" in cta_style
+            or "notify" in cta_style
+            or "coming soon" in badges_str
+            or "coming soon" in overlay_str
+        )
         in_stock = (
-            product_state == "available"
+            not is_coming_soon
+            and product_state == "available"
             and (not is_sold_out)
             and inventory > 0
             and max_count > 0
