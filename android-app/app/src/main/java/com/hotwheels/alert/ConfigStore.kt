@@ -51,14 +51,14 @@ data class AppConfig(
     val maxPrice: Double?,
     val priorityKeywords: List<String>,
     val autoDetectRare: Boolean,
-    val localOnlyMode: Boolean,
+    val alertEveryScanOnWatchlist: Boolean,
     val telegramBotToken: String,
     val telegramChatId: String,
     val scheduleEnabled: Boolean,
     val enableBlinkit: Boolean,
-    val enableFirstCry: Boolean,
-    val enableToycra: Boolean,
-    val enableFuncorp: Boolean,
+    val enableZepto: Boolean,
+    val enableInstamart: Boolean,
+    val enableBigBasket: Boolean,
 )
 
 data class ProductState(
@@ -92,14 +92,14 @@ class ConfigStore(context: Context) {
             maxPrice = maxPriceStr.toDoubleOrNull(),
             priorityKeywords = keywords,
             autoDetectRare = prefs.getBoolean("auto_detect_rare", true),
-            localOnlyMode = prefs.getBoolean("local_only_mode", false),
+            alertEveryScanOnWatchlist = prefs.getBoolean("alert_every_scan_watchlist", false),
             telegramBotToken = prefs.getString("telegram_bot_token", "")?.trim().orEmpty(),
             telegramChatId = prefs.getString("telegram_chat_id", "")?.trim().orEmpty(),
             scheduleEnabled = prefs.getBoolean("schedule_enabled", false),
             enableBlinkit = prefs.getBoolean("enable_blinkit", true),
-            enableFirstCry = prefs.getBoolean("enable_firstcry", true),
-            enableToycra = prefs.getBoolean("enable_toycra", true),
-            enableFuncorp = prefs.getBoolean("enable_funcorp", true),
+            enableZepto = prefs.getBoolean("enable_zepto", true),
+            enableInstamart = prefs.getBoolean("enable_instamart", true),
+            enableBigBasket = prefs.getBoolean("enable_bigbasket", true),
         )
     }
 
@@ -115,14 +115,14 @@ class ConfigStore(context: Context) {
         maxPrice: String,
         priorityKeywords: String,
         autoDetectRare: Boolean,
-        localOnlyMode: Boolean,
+        alertEveryScanOnWatchlist: Boolean,
         telegramBotToken: String,
         telegramChatId: String,
         scheduleEnabled: Boolean,
         enableBlinkit: Boolean,
-        enableFirstCry: Boolean,
-        enableToycra: Boolean,
-        enableFuncorp: Boolean,
+        enableZepto: Boolean,
+        enableInstamart: Boolean,
+        enableBigBasket: Boolean,
     ) {
         val oldLat = prefs.getString("lat", "")
         val oldLon = prefs.getString("lon", "")
@@ -144,14 +144,14 @@ class ConfigStore(context: Context) {
             .putString("max_price", maxPrice.trim())
             .putString("priority_keywords", priorityKeywords.trim())
             .putBoolean("auto_detect_rare", autoDetectRare)
-            .putBoolean("local_only_mode", localOnlyMode)
+            .putBoolean("alert_every_scan_watchlist", alertEveryScanOnWatchlist)
             .putString("telegram_bot_token", telegramBotToken.trim())
             .putString("telegram_chat_id", telegramChatId.trim())
             .putBoolean("schedule_enabled", scheduleEnabled)
             .putBoolean("enable_blinkit", enableBlinkit)
-            .putBoolean("enable_firstcry", enableFirstCry)
-            .putBoolean("enable_toycra", enableToycra)
-            .putBoolean("enable_funcorp", enableFuncorp)
+            .putBoolean("enable_zepto", enableZepto)
+            .putBoolean("enable_instamart", enableInstamart)
+            .putBoolean("enable_bigbasket", enableBigBasket)
 
         if (locationChanged) {
             editor.remove("last_products_json")
@@ -180,8 +180,8 @@ class ConfigStore(context: Context) {
     }
 
     fun getLastStatus(): String {
-        return prefs.getString("last_status", "Tap 'Scan Now' to hunt Hot Wheels drops.")
-            ?: "Tap 'Scan Now' to hunt Hot Wheels drops."
+        return prefs.getString("last_status", "Tap 'Scan' to check Blinkit, Zepto, Instamart & BigBasket.")
+            ?: "Tap 'Scan' to check Blinkit, Zepto, Instamart & BigBasket."
     }
 
     fun saveLastProducts(products: List<StoreProduct>) {

@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
@@ -18,6 +19,7 @@ import android.os.Looper
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
+import android.webkit.WebView
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
@@ -31,14 +33,15 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import androidx.work.Constraints
-import androidx.work.Data
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
-import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.bottomsheet.BottomSheetDialog
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 class MainActivity : AppCompatActivity() {
@@ -47,6 +50,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var store: ConfigStore
     private lateinit var adapter: ProductAdapter
     private lateinit var comingSoonAdapter: ComingSoonAdapter
+    private lateinit var webScanner: WebStoreScanner
 
     private var selectedStatusFilter: String = "ALL"
     private var selectedStoreFilter: String = "ALL"
@@ -64,6 +68,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         store = ConfigStore(this)
+        webScanner = WebStoreScanner(findViewById<WebView>(R.id.wvScanner))
 
         requestNotificationPermissionIfNeeded()
 
@@ -91,7 +96,7 @@ class MainActivity : AppCompatActivity() {
             true
         }
 
-        // 2-Column Blinkit/Instamart Grid
+        // 2-Column Showroom Grid
         val rvProducts = findViewById<RecyclerView>(R.id.rvProducts)
         rvProducts.layoutManager = GridLayoutManager(this, 2)
         adapter = ProductAdapter { product ->
@@ -123,24 +128,34 @@ class MainActivity : AppCompatActivity() {
         val chipStatusComingSoon = findViewById<Button>(R.id.chipStatusComingSoon)
         val chipStatusRare = findViewById<Button>(R.id.chipStatusRare)
 
-        // Store filter chips
+        // Store filter chips (Blinkit, Zepto, Instamart, BigBasket)
         val chipAll = findViewById<Button>(R.id.chipAll)
         val chipBlinkit = findViewById<Button>(R.id.chipBlinkit)
-        val chipFirstCry = findViewById<Button>(R.id.chipFirstCry)
-        val chipToycra = findViewById<Button>(R.id.chipToycra)
-        val chipFuncorp = findViewById<Button>(R.id.chipFuncorp)
+        val chipZepto = findViewById<Button>(R.id.chipZepto)
+        val chipInstamart = findViewById<Button>(R.id.chipInstamart)
+        val chipBigBasket = findViewById<Button>(R.id.chipBigBasket)
+
+        fun styleChip(btn: Button, selected: Boolean, activeBg: Int, defaultTextColor: Int) {
+            if (selected) {
+                btn.setBackgroundResource(activeBg)
+                btn.setTextColor(Color.WHITE)
+            } else {
+                btn.setBackgroundResource(R.drawable.btn_3d_chip)
+                btn.setTextColor(defaultTextColor)
+            }
+        }
 
         fun updateFilterChipVisuals() {
-            chipStatusAll.setBackgroundResource(if (selectedStatusFilter == "ALL") R.drawable.btn_3d_primary else R.drawable.btn_3d_chip)
-            chipStatusInStock.setBackgroundResource(if (selectedStatusFilter == "IN_STOCK") R.drawable.btn_blinkit_buy else R.drawable.btn_3d_chip)
-            chipStatusComingSoon.setBackgroundResource(if (selectedStatusFilter == "COMING_SOON") R.drawable.btn_coming_soon else R.drawable.btn_3d_chip)
-            chipStatusRare.setBackgroundResource(if (selectedStatusFilter == "RARE") R.drawable.btn_3d_accent else R.drawable.btn_3d_chip)
+            styleChip(chipStatusAll, selectedStatusFilter == "ALL", R.drawable.btn_3d_primary, Color.parseColor("#0F172A"))
+            styleChip(chipStatusInStock, selectedStatusFilter == "IN_STOCK", R.drawable.btn_blinkit_buy, Color.parseColor("#0F172A"))
+            styleChip(chipStatusComingSoon, selectedStatusFilter == "COMING_SOON", R.drawable.btn_coming_soon, Color.parseColor("#B45309"))
+            styleChip(chipStatusRare, selectedStatusFilter == "RARE", R.drawable.btn_3d_accent, Color.parseColor("#BE185D"))
 
-            chipAll.setBackgroundResource(if (selectedStoreFilter == "ALL") R.drawable.btn_3d_primary else R.drawable.btn_3d_chip)
-            chipBlinkit.setBackgroundResource(if (selectedStoreFilter == "Blinkit") R.drawable.btn_3d_primary else R.drawable.btn_3d_chip)
-            chipFirstCry.setBackgroundResource(if (selectedStoreFilter == "FirstCry") R.drawable.btn_3d_primary else R.drawable.btn_3d_chip)
-            chipToycra.setBackgroundResource(if (selectedStoreFilter == "Toycra") R.drawable.btn_3d_primary else R.drawable.btn_3d_chip)
-            chipFuncorp.setBackgroundResource(if (selectedStoreFilter == "Funcorp") R.drawable.btn_3d_primary else R.drawable.btn_3d_chip)
+            styleChip(chipAll, selectedStoreFilter == "ALL", R.drawable.btn_3d_primary, Color.parseColor("#0F172A"))
+            styleChip(chipBlinkit, selectedStoreFilter == "Blinkit", R.drawable.btn_3d_primary, Color.parseColor("#9A6700"))
+            styleChip(chipZepto, selectedStoreFilter == "Zepto", R.drawable.btn_3d_primary, Color.parseColor("#6D28D9"))
+            styleChip(chipInstamart, selectedStoreFilter == "Instamart", R.drawable.btn_3d_primary, Color.parseColor("#EA580C"))
+            styleChip(chipBigBasket, selectedStoreFilter == "BigBasket", R.drawable.btn_3d_primary, Color.parseColor("#4D7C0F"))
         }
 
         chipStatusAll.setOnClickListener { selectedStatusFilter = "ALL"; updateFilterChipVisuals(); refreshDashboard() }
@@ -150,9 +165,9 @@ class MainActivity : AppCompatActivity() {
 
         chipAll.setOnClickListener { selectedStoreFilter = "ALL"; updateFilterChipVisuals(); refreshDashboard() }
         chipBlinkit.setOnClickListener { selectedStoreFilter = "Blinkit"; updateFilterChipVisuals(); refreshDashboard() }
-        chipFirstCry.setOnClickListener { selectedStoreFilter = "FirstCry"; updateFilterChipVisuals(); refreshDashboard() }
-        chipToycra.setOnClickListener { selectedStoreFilter = "Toycra"; updateFilterChipVisuals(); refreshDashboard() }
-        chipFuncorp.setOnClickListener { selectedStoreFilter = "Funcorp"; updateFilterChipVisuals(); refreshDashboard() }
+        chipZepto.setOnClickListener { selectedStoreFilter = "Zepto"; updateFilterChipVisuals(); refreshDashboard() }
+        chipInstamart.setOnClickListener { selectedStoreFilter = "Instamart"; updateFilterChipVisuals(); refreshDashboard() }
+        chipBigBasket.setOnClickListener { selectedStoreFilter = "BigBasket"; updateFilterChipVisuals(); refreshDashboard() }
 
         // Radar Setup fields
         val etAddressSearch = findViewById<EditText>(R.id.etAddressSearch)
@@ -160,16 +175,16 @@ class MainActivity : AppCompatActivity() {
         val etPincode = findViewById<EditText>(R.id.etPincode)
         val etLat = findViewById<EditText>(R.id.etLat)
         val etLon = findViewById<EditText>(R.id.etLon)
-        val cbLocalOnly = findViewById<CheckBox>(R.id.cbLocalOnly)
         val cbBlinkit = findViewById<CheckBox>(R.id.cbStoreBlinkit)
-        val cbFirstCry = findViewById<CheckBox>(R.id.cbStoreFirstCry)
-        val cbToycra = findViewById<CheckBox>(R.id.cbStoreToycra)
-        val cbFuncorp = findViewById<CheckBox>(R.id.cbStoreFuncorp)
+        val cbZepto = findViewById<CheckBox>(R.id.cbStoreZepto)
+        val cbInstamart = findViewById<CheckBox>(R.id.cbStoreInstamart)
+        val cbBigBasket = findViewById<CheckBox>(R.id.cbStoreBigBasket)
         val cbActiveHours = findViewById<CheckBox>(R.id.cbActiveHours)
         val etStartHour = findViewById<EditText>(R.id.etStartHour)
         val etEndHour = findViewById<EditText>(R.id.etEndHour)
         val etPriorityKeywords = findViewById<EditText>(R.id.etPriorityKeywords)
         val cbAutoRare = findViewById<CheckBox>(R.id.cbAutoRare)
+        val cbAlertEveryScan = findViewById<CheckBox>(R.id.cbAlertEveryScan)
         val etMaxPrice = findViewById<EditText>(R.id.etMaxPrice)
         val etBotToken = findViewById<EditText>(R.id.etBotToken)
         val etChatId = findViewById<EditText>(R.id.etChatId)
@@ -188,7 +203,13 @@ class MainActivity : AppCompatActivity() {
         fun updateTimerChips() {
             for ((mins, btn) in timerButtons) {
                 val active = mins == selectedIntervalMinutes
-                btn.setBackgroundResource(if (active) R.drawable.btn_3d_accent else R.drawable.btn_3d_chip)
+                if (active) {
+                    btn.setBackgroundResource(R.drawable.btn_3d_accent)
+                    btn.setTextColor(Color.WHITE)
+                } else {
+                    btn.setBackgroundResource(R.drawable.btn_3d_chip)
+                    btn.setTextColor(Color.parseColor("#0F172A"))
+                }
             }
             tvTimerModeHint.text = if (selectedIntervalMinutes < 15L) {
                 "Selected ${selectedIntervalMinutes}m • Live Race Mode (Foreground Service)"
@@ -211,16 +232,16 @@ class MainActivity : AppCompatActivity() {
             etPincode.setText(c.pincode)
             etLat.setText(c.lat.toString())
             etLon.setText(c.lon.toString())
-            cbLocalOnly.isChecked = c.localOnlyMode
             cbBlinkit.isChecked = c.enableBlinkit
-            cbFirstCry.isChecked = c.enableFirstCry
-            cbToycra.isChecked = c.enableToycra
-            cbFuncorp.isChecked = c.enableFuncorp
+            cbZepto.isChecked = c.enableZepto
+            cbInstamart.isChecked = c.enableInstamart
+            cbBigBasket.isChecked = c.enableBigBasket
             cbActiveHours.isChecked = c.activeHoursEnabled
             etStartHour.setText(c.startHour.toString())
             etEndHour.setText(c.endHour.toString())
             etPriorityKeywords.setText(c.priorityKeywords.joinToString(", "))
             cbAutoRare.isChecked = c.autoDetectRare
+            cbAlertEveryScan.isChecked = c.alertEveryScanOnWatchlist
             etMaxPrice.setText(c.maxPrice?.toInt()?.toString().orEmpty())
             etBotToken.setText(c.telegramBotToken)
             etChatId.setText(c.telegramChatId)
@@ -229,22 +250,95 @@ class MainActivity : AppCompatActivity() {
         syncFieldsFromStore()
 
         val swipeRefresh = findViewById<SwipeRefreshLayout>(R.id.swipeRefresh)
-        fun enqueueForceScan() {
+        fun runFullForegroundScan() {
+            val cfg = store.loadConfig()
             swipeRefresh.isRefreshing = true
-            val request = OneTimeWorkRequestBuilder<StockCheckWorker>()
-                .setInputData(Data.Builder().putBoolean("force", true).build())
-                .build()
-            val wm = WorkManager.getInstance(this)
-            wm.enqueue(request)
-            wm.getWorkInfoByIdLiveData(request.id).observe(this) { info ->
-                if (info != null && info.state.isFinished) {
-                    swipeRefresh.isRefreshing = false
-                    refreshDashboard()
+            Toast.makeText(this, "Scanning Blinkit, Zepto, Instamart & BigBasket...", Toast.LENGTH_SHORT).show()
+
+            val allCollected = mutableListOf<StoreProduct>()
+            val scanErrors = mutableListOf<String>()
+
+            // 1. Run Blinkit API (6 pages + specific watchlist car searches) in background thread
+            Thread {
+                if (cfg.enableBlinkit) {
+                    try {
+                        val blinkitItems = MultiStoreChecker.fetchBlinkit(cfg.lat, cfg.lon, cfg.priorityKeywords)
+                        synchronized(allCollected) { allCollected.addAll(blinkitItems) }
+                    } catch (e: Exception) {
+                        synchronized(scanErrors) { scanErrors.add("Blinkit: ${e.message}") }
+                    }
                 }
-            }
+
+                // 2. Run Zepto, Instamart, BigBasket via WebStoreScanner on UI thread
+                runOnUiThread {
+                    val webTargets = mutableListOf<WebStoreScanner.ScanTarget>()
+                    if (cfg.enableZepto) {
+                        webTargets.add(
+                            WebStoreScanner.ScanTarget(
+                                storeName = "Zepto",
+                                url = "https://www.zeptonow.com/search?query=hot+wheels",
+                                packageName = "com.zeptonow.app",
+                                deepLinkBase = "zepto://",
+                            ),
+                        )
+                    }
+                    if (cfg.enableInstamart) {
+                        webTargets.add(
+                            WebStoreScanner.ScanTarget(
+                                storeName = "Instamart",
+                                url = "https://www.swiggy.com/instamart/search?query=hot%20wheels",
+                                packageName = "in.swiggy.android",
+                                deepLinkBase = "swiggy://",
+                            ),
+                        )
+                    }
+                    if (cfg.enableBigBasket) {
+                        webTargets.add(
+                            WebStoreScanner.ScanTarget(
+                                storeName = "BigBasket",
+                                url = "https://www.bigbasket.com/ps/?q=hot+wheels",
+                                packageName = "com.bigbasket.mobileapp",
+                                deepLinkBase = "https://www.bigbasket.com",
+                            ),
+                        )
+                    }
+
+                    if (webTargets.isEmpty()) {
+                        Thread {
+                            val summary = MultiStoreChecker.processFetchedProducts(this, store, allCollected, scanErrors)
+                            val ts = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())
+                            store.saveLastStatus("[$ts] $summary")
+                            runOnUiThread {
+                                swipeRefresh.isRefreshing = false
+                                refreshDashboard()
+                            }
+                        }.start()
+                        return@runOnUiThread
+                    }
+
+                    webScanner.configure(cfg.lat, cfg.lon, cfg.pincode, cfg.addressName)
+                    webScanner.scanStores(
+                        targets = webTargets,
+                        onStoreDone = { _, items ->
+                            synchronized(allCollected) { allCollected.addAll(items) }
+                        },
+                        onAllFinished = {
+                            Thread {
+                                val summary = MultiStoreChecker.processFetchedProducts(this, store, allCollected, scanErrors)
+                                val ts = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())
+                                store.saveLastStatus("[$ts] $summary")
+                                runOnUiThread {
+                                    swipeRefresh.isRefreshing = false
+                                    refreshDashboard()
+                                }
+                            }.start()
+                        },
+                    )
+                }
+            }.start()
         }
 
-        // Top Blinkit-style Location Selector BottomSheet
+        // Top Location Selector BottomSheet
         findViewById<View>(R.id.llLocationSelector).setOnClickListener {
             val dialog = BottomSheetDialog(this)
             val sheetView = layoutInflater.inflate(R.layout.bottom_sheet_location, null)
@@ -271,8 +365,7 @@ class MainActivity : AppCompatActivity() {
                             syncFieldsFromStore()
                             refreshDashboard()
                             dialog.dismiss()
-                            enqueueForceScan()
-                            Toast.makeText(this, "Scanning ${geo.displayName}...", Toast.LENGTH_SHORT).show()
+                            runFullForegroundScan()
                         }
                     } catch (e: Exception) {
                         runOnUiThread {
@@ -336,14 +429,14 @@ class MainActivity : AppCompatActivity() {
                 maxPrice = etMaxPrice.text.toString(),
                 priorityKeywords = etPriorityKeywords.text.toString(),
                 autoDetectRare = cbAutoRare.isChecked,
-                localOnlyMode = cbLocalOnly.isChecked,
+                alertEveryScanOnWatchlist = cbAlertEveryScan.isChecked,
                 telegramBotToken = etBotToken.text.toString(),
                 telegramChatId = etChatId.text.toString(),
                 scheduleEnabled = scheduleEnabled,
                 enableBlinkit = cbBlinkit.isChecked,
-                enableFirstCry = cbFirstCry.isChecked,
-                enableToycra = cbToycra.isChecked,
-                enableFuncorp = cbFuncorp.isChecked,
+                enableZepto = cbZepto.isChecked,
+                enableInstamart = cbInstamart.isChecked,
+                enableBigBasket = cbBigBasket.isChecked,
             )
             return selectedIntervalMinutes
         }
@@ -353,8 +446,7 @@ class MainActivity : AppCompatActivity() {
                 swipeRefresh.isRefreshing = false
                 return
             }
-            enqueueForceScan()
-            Toast.makeText(this, "Scanning stores at ${etAddressName.text}...", Toast.LENGTH_SHORT).show()
+            runFullForegroundScan()
         }
 
         findViewById<Button>(R.id.btnScanNow).setOnClickListener { triggerScanNow() }
@@ -364,9 +456,7 @@ class MainActivity : AppCompatActivity() {
             val interval = saveCurrentInputs(scheduleEnabled = true) ?: return@setOnClickListener
             applySchedule(interval)
             refreshDashboard()
-            if (interval >= 15L) {
-                enqueueForceScan()
-            }
+            runFullForegroundScan()
             Toast.makeText(this, "Radar running every ${interval}m!", Toast.LENGTH_SHORT).show()
             bottomNav.selectedItemId = R.id.nav_drops
         }
@@ -392,20 +482,13 @@ class MainActivity : AppCompatActivity() {
             }.start()
         }
 
+        // Quick Apps Launchers (ONLY Blinkit, Zepto, Instamart, BigBasket)
         findViewById<Button>(R.id.btnOpenBlinkitApp).setOnClickListener {
             openNativeAppOrBrowser(
                 title = "Blinkit",
                 packageName = "com.grofers.customerapp",
                 deepLink = "grofers://search?q=hot%20wheels",
                 webUrl = "https://blinkit.com/s/?q=hot%20wheels",
-            )
-        }
-        findViewById<Button>(R.id.btnOpenInstamart).setOnClickListener {
-            openNativeAppOrBrowser(
-                title = "Swiggy Instamart",
-                packageName = "in.swiggy.android",
-                deepLink = "swiggy://instamart/search?query=hot%20wheels",
-                webUrl = "https://www.swiggy.com/instamart/search?query=hot%20wheels",
             )
         }
         findViewById<Button>(R.id.btnOpenZepto).setOnClickListener {
@@ -416,13 +499,19 @@ class MainActivity : AppCompatActivity() {
                 webUrl = "https://www.zeptonow.com/search?query=hot+wheels",
             )
         }
-        findViewById<Button>(R.id.btnOpenFirstCryApp).setOnClickListener {
+        findViewById<Button>(R.id.btnZeptoWebLoc).setOnClickListener {
+            openStoreBrowser("Zepto", "https://www.zeptonow.com/search?query=hot+wheels")
+        }
+        findViewById<Button>(R.id.btnOpenInstamart).setOnClickListener {
             openNativeAppOrBrowser(
-                title = "FirstCry",
-                packageName = "fc.admin.fcp",
-                deepLink = "https://www.firstcry.com/search?q=hot%20wheels",
-                webUrl = "https://www.firstcry.com/search?q=hot%20wheels",
+                title = "Swiggy Instamart",
+                packageName = "in.swiggy.android",
+                deepLink = "swiggy://instamart/search?query=hot%20wheels",
+                webUrl = "https://www.swiggy.com/instamart/search?query=hot%20wheels",
             )
+        }
+        findViewById<Button>(R.id.btnInstamartWebLoc).setOnClickListener {
+            openStoreBrowser("Swiggy Instamart", "https://www.swiggy.com/instamart/search?query=hot%20wheels")
         }
         findViewById<Button>(R.id.btnOpenBigBasket).setOnClickListener {
             openNativeAppOrBrowser(
@@ -432,16 +521,8 @@ class MainActivity : AppCompatActivity() {
                 webUrl = "https://www.bigbasket.com/ps/?q=hot+wheels",
             )
         }
-        findViewById<Button>(R.id.btnOpenAmazon).setOnClickListener {
-            openNativeAppOrBrowser(
-                title = "Amazon India",
-                packageName = "com.amazon.mShop.android.shopping",
-                deepLink = "https://www.amazon.in/s?k=hot+wheels+die+cast",
-                webUrl = "https://www.amazon.in/s?k=hot+wheels+die+cast",
-            )
-        }
-        findViewById<Button>(R.id.btnOpenKnd).setOnClickListener {
-            openStoreBrowser("Karz & Dolls", "https://www.karzanddolls.com/search?q=hot+wheels")
+        findViewById<Button>(R.id.btnBbWebLoc).setOnClickListener {
+            openStoreBrowser("BigBasket", "https://www.bigbasket.com/ps/?q=hot+wheels")
         }
 
         updateFilterChipVisuals()
@@ -470,7 +551,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshDashboard() {
         val cfg = store.loadConfig()
-        val allProducts = store.getLastProducts().filter { !cfg.localOnlyMode || it.isLocalStore }
+        val allowedStores = setOf("Blinkit", "Zepto", "Instamart", "BigBasket")
+        val allProducts = store.getLastProducts().filter { it.store in allowedStores }
 
         val comingSoonList = allProducts.filter { p ->
             p.isComingSoon &&

@@ -2,13 +2,13 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/hw_asphalt"
+    android:background="#FFFFFF"
     android:orientation="vertical">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="56dp"
-        android:background="@color/hw_surface"
+        android:background="#FFFFFF"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingLeft="12dp"
@@ -23,7 +23,7 @@
             android:paddingRight="12dp"
             android:text="← Back"
             android:textAllCaps="false"
-            android:textColor="#F8FAFC"
+            android:textColor="#0F172A"
             android:textSize="13sp" />
 
         <TextView
@@ -31,24 +31,24 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:fontFamily="sans-serif-black"
             android:gravity="center"
             android:text="Store"
-            android:textColor="#F8FAFC"
-            android:textSize="16sp"
-            android:textStyle="bold" />
+            android:textColor="#0F172A"
+            android:textSize="16sp" />
 
         <Button
             android:id="@+id/btnOpenExternal"
             android:layout_width="wrap_content"
             android:layout_height="36dp"
-            android:background="@drawable/btn_3d_accent"
+            android:background="@drawable/btn_blinkit_buy"
+            android:fontFamily="sans-serif-black"
             android:paddingLeft="12dp"
             android:paddingRight="12dp"
             android:text="Open App ↗"
             android:textAllCaps="false"
             android:textColor="#FFFFFF"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            android:textSize="12sp" />
     </LinearLayout>
 
     <ProgressBar
@@ -57,7 +57,7 @@
         android:layout_width="match_parent"
         android:layout_height="3dp"
         android:max="100"
-        android:progressTint="#FF5714" />
+        android:progressTint="#FF5200" />
 
     <WebView
         android:id="@+id/webView"

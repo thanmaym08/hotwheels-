@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.HotWheelsRadar" parent="Theme.MaterialComponents.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/hw_flame_orange</item>
-        <item name="colorPrimaryVariant">@color/hw_asphalt</item>
-        <item name="colorOnPrimary">@color/hw_text_primary</item>
-        <item name="colorSecondary">@color/hw_nitro_blue</item>
-        <item name="colorOnSecondary">@color/hw_text_primary</item>
-        <item name="android:windowBackground">@color/hw_asphalt</item>
-        <item name="android:statusBarColor">@color/hw_asphalt</item>
-        <item name="android:navigationBarColor">@color/hw_asphalt</item>
+    <style name="Theme.HotWheelsRadar" parent="Theme.MaterialComponents.Light.NoActionBar">
+        <item name="colorPrimary">@color/hw_blinkit_green</item>
+        <item name="colorPrimaryVariant">@color/hw_white</item>
+        <item name="colorOnPrimary">@color/hw_white</color>
+        <item name="colorSecondary">@color/hw_flame_orange</item>
+        <item name="colorOnSecondary">@color/hw_white</color>
+        <item name="android:windowBackground">@color/hw_canvas</item>
+        <item name="android:statusBarColor">@color/hw_white</item>
+        <item name="android:navigationBarColor">@color/hw_white</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:textColorPrimary">@color/hw_black</item>
+        <item name="android:textColorSecondary">@color/hw_text_secondary</item>
     </style>
 </resources>

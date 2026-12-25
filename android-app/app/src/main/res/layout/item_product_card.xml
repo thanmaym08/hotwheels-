@@ -7,7 +7,7 @@
     android:orientation="vertical"
     android:padding="10dp">
 
-    <!-- Studio Image Frame (Blinkit / Instamart style) -->
+    <!-- Studio Image Frame -->
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="136dp"
@@ -21,7 +21,6 @@
             android:scaleType="fitCenter"
             android:src="@drawable/ic_car_placeholder" />
 
-        <!-- Top Left ETA Pill -->
         <TextView
             android:id="@+id/tvEtaPill"
             android:layout_width="wrap_content"
@@ -30,10 +29,9 @@
             android:background="@drawable/pill_eta"
             android:fontFamily="sans-serif-medium"
             android:text="⚡ 12 mins"
-            android:textColor="#F8FAFC"
+            android:textColor="#0F172A"
             android:textSize="9sp" />
 
-        <!-- Top Right Rare/Priority Badge -->
         <TextView
             android:id="@+id/tvRareBadge"
             android:layout_width="wrap_content"
@@ -42,11 +40,10 @@
             android:background="@drawable/badge_rare"
             android:fontFamily="sans-serif-black"
             android:text="RARE"
-            android:textColor="#F472B6"
+            android:textColor="#BE185D"
             android:textSize="9sp"
             android:visibility="gone" />
 
-        <!-- Bottom Left Discount Ribbon -->
         <TextView
             android:id="@+id/tvDiscountBadge"
             android:layout_width="wrap_content"
@@ -75,7 +72,7 @@
             android:fontFamily="sans-serif-black"
             android:letterSpacing="0.06"
             android:text="BLINKIT"
-            android:textColor="#F8CB46"
+            android:textColor="#9A6700"
             android:textSize="10sp" />
 
         <TextView
@@ -88,11 +85,11 @@
             android:gravity="end"
             android:maxLines="1"
             android:text="1 unit"
-            android:textColor="#94A3B8"
+            android:textColor="#64748B"
             android:textSize="10sp" />
     </LinearLayout>
 
-    <!-- Clean 2-Line Product Title -->
+    <!-- Clean 2-Line Product Title in Black -->
     <TextView
         android:id="@+id/tvCarName"
         android:layout_width="match_parent"
@@ -103,7 +100,7 @@
         android:maxLines="2"
         android:paddingTop="4dp"
         android:text="Hot Wheels Car"
-        android:textColor="#F1F5F9"
+        android:textColor="#0F172A"
         android:textSize="12.5sp" />
 
     <!-- Bottom Price + Signature Action Button -->
@@ -126,7 +123,7 @@
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif-black"
                 android:text="₹179"
-                android:textColor="#FFFFFF"
+                android:textColor="#0F172A"
                 android:textSize="15sp" />
 
             <TextView
@@ -149,7 +146,7 @@
             android:minWidth="68dp"
             android:paddingLeft="12dp"
             android:paddingRight="12dp"
-            android:text="BUY ↗"
+            android:text="OPEN ↗"
             android:textAllCaps="false"
             android:textColor="#FFFFFF"
             android:textSize="11sp" />

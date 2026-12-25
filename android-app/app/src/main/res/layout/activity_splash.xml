@@ -24,29 +24,30 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
+            android:fontFamily="sans-serif-black"
             android:letterSpacing="0.18"
             android:text="HOT WHEELS"
-            android:textColor="#FF5714"
-            android:textSize="14sp"
-            android:textStyle="bold" />
+            android:textColor="#FF5200"
+            android:textSize="14sp" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
+            android:fontFamily="sans-serif-black"
             android:text="RACE DROP RADAR"
-            android:textColor="#F8FAFC"
-            android:textSize="30sp"
-            android:textStyle="bold" />
+            android:textColor="#0F172A"
+            android:textSize="30sp" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
+            android:fontFamily="sans-serif-medium"
             android:gravity="center"
-            android:text="BLINKIT  •  FIRSTCRY  •  TOYCRA  •  FUNCORP\nINSTAMART  •  ZEPTO  •  COMING SOON ALERTS"
-            android:textColor="#94A3B8"
-            android:textSize="11sp" />
+            android:text="BLINKIT  •  ZEPTO  •  INSTAMART  •  BIGBASKET"
+            android:textColor="#475569"
+            android:textSize="11.5sp" />
     </LinearLayout>
 
 </FrameLayout>

@@ -3,32 +3,22 @@
     android:height="640dp"
     android:viewportWidth="360"
     android:viewportHeight="640">
-    <!-- Deep carbon asphalt base -->
+    <!-- Bright clean white/off-white canvas -->
     <path
-        android:fillColor="#07090F"
+        android:fillColor="#F5F7FA"
         android:pathData="M0,0h360v640h-360z" />
-    <!-- Sweeping angled race track lane -->
+    <!-- Subtle angled racing stripe accent -->
     <path
-        android:fillColor="#0E1322"
-        android:pathData="M0,180 L360,40 L360,420 L0,560 Z" />
-    <!-- Flame Orange & Gold racing stripes -->
+        android:fillColor="#FF5200"
+        android:fillAlpha="0.06"
+        android:pathData="M0,210 L360,70 L360,86 L0,226 Z" />
     <path
-        android:fillColor="#FF5714"
-        android:fillAlpha="0.16"
-        android:pathData="M0,210 L360,70 L360,82 L0,222 Z" />
-    <path
-        android:fillColor="#FFB800"
-        android:fillAlpha="0.12"
-        android:pathData="M0,228 L360,88 L360,94 L0,234 Z" />
-    <path
-        android:fillColor="#00B4FF"
+        android:fillColor="#F8CB46"
         android:fillAlpha="0.10"
-        android:pathData="M0,510 L360,370 L360,382 L0,522 Z" />
-    <!-- Subtle checkered finish squares at top-right -->
-    <path android:fillColor="#FFFFFF" android:fillAlpha="0.06" android:pathData="M300,0h20v20h-20z" />
-    <path android:fillColor="#FFFFFF" android:fillAlpha="0.06" android:pathData="M340,0h20v20h-20z" />
-    <path android:fillColor="#FFFFFF" android:fillAlpha="0.06" android:pathData="M320,20h20v20h-20z" />
-    <path android:fillColor="#FFFFFF" android:fillAlpha="0.06" android:pathData="M280,20h20v20h-20z" />
-    <path android:fillColor="#FFFFFF" android:fillAlpha="0.06" android:pathData="M300,40h20v20h-20z" />
-    <path android:fillColor="#FFFFFF" android:fillAlpha="0.06" android:pathData="M340,40h20v20h-20z" />
+        android:pathData="M0,232 L360,92 L360,100 L0,240 Z" />
+    <!-- Subtle checkered finish accents at top-right -->
+    <path android:fillColor="#0F172A" android:fillAlpha="0.04" android:pathData="M300,0h20v20h-20z" />
+    <path android:fillColor="#0F172A" android:fillAlpha="0.04" android:pathData="M340,0h20v20h-20z" />
+    <path android:fillColor="#0F172A" android:fillAlpha="0.04" android:pathData="M320,20h20v20h-20z" />
+    <path android:fillColor="#0F172A" android:fillAlpha="0.04" android:pathData="M280,20h20v20h-20z" />
 </vector>

@@ -12,9 +12,7 @@
         <package android:name="com.grofers.customerapp" />
         <package android:name="in.swiggy.android" />
         <package android:name="com.zeptonow.app" />
-        <package android:name="fc.admin.fcp" />
         <package android:name="com.bigbasket.mobileapp" />
-        <package android:name="com.amazon.mShop.android.shopping" />
     </queries>
 
     <application

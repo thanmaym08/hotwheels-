@@ -38,16 +38,28 @@ def parse_price(raw_price: str | int | float | None) -> float | None:
     return float(match.group(0).replace(",", ""))
 
 
+def _collect_product_dicts(node: Any, out: list[dict[str, Any]]) -> None:
+    """Recursively gather Blinkit product card dictionaries from nested layout nodes."""
+    if isinstance(node, dict):
+        if isinstance(node.get("name"), dict) and node.get("product_id"):
+            out.append(node)
+        for val in node.values():
+            _collect_product_dicts(val, out)
+    elif isinstance(node, list):
+        for item in node:
+            _collect_product_dicts(item, out)
+
+
 def parse_search_response(payload: dict[str, Any]) -> list[Product]:
     """Parse Blinkit's /v1/layout/search JSON response into Product items."""
     snippets = payload.get("response", {}).get("snippets", [])
+    candidates: list[dict[str, Any]] = []
+    _collect_product_dicts(snippets, candidates)
+
     products: list[Product] = []
     seen_ids: set[str] = set()
 
-    for snippet in snippets:
-        data = snippet.get("data")
-        if not isinstance(data, dict):
-            continue
+    for data in candidates:
 
         name_obj = data.get("name")
         name = name_obj.get("text") if isinstance(name_obj, dict) else None
@@ -116,26 +128,41 @@ class BlinkitClient:
             client_kwargs["proxy"] = proxy_url
         self._client = primp.Client(**client_kwargs)
 
-    def search_products(self, query: str, lat: float, lon: float) -> list[Product]:
-        """Query Blinkit search for a given query and delivery coordinates."""
+    def search_products(self, query: str, lat: float, lon: float, max_pages: int = 5) -> list[Product]:
+        """Query Blinkit search across paginated pages for a query and delivery coordinates."""
         encoded_query = quote(query)
-        url = f"{BLINKIT_SEARCH_URL}?q={encoded_query}"
+        next_url: str | None = f"{BLINKIT_SEARCH_URL}?q={encoded_query}"
         headers = {
             "Accept": "application/json, text/plain, */*",
             "Accept-Language": "en-US,en;q=0.9",
             "lat": str(lat),
             "lon": str(lon),
+            "cur_lat": str(lat),
+            "cur_lon": str(lon),
             "app_client": "consumer_web",
             "platform": "desktop_web",
             "Referer": f"https://blinkit.com/s/?q={encoded_query}",
             "Origin": "https://blinkit.com",
         }
-        response = self._client.post(url, headers=headers, json={})
-        if response.status_code != 200:
-            raise RuntimeError(
-                f"Blinkit returned HTTP {response.status_code} (possible IP/rate-limit block)"
-            )
-        payload = response.json()
-        if not payload.get("is_success"):
-            raise RuntimeError("Blinkit API response had is_success=false")
-        return parse_search_response(payload)
+        all_products: list[Product] = []
+        seen_ids: set[str] = set()
+        page_count = 0
+
+        while next_url and page_count < max_pages:
+            page_count += 1
+            url = next_url if next_url.startswith("http") else f"https://blinkit.com{next_url}"
+            response = self._client.post(url, headers=headers, json={})
+            if response.status_code != 200:
+                raise RuntimeError(
+                    f"Blinkit returned HTTP {response.status_code} (possible IP/rate-limit block)"
+                )
+            payload = response.json()
+            if not payload.get("is_success"):
+                raise RuntimeError("Blinkit API response had is_success=false")
+            for prod in parse_search_response(payload):
+                if prod.product_id not in seen_ids:
+                    seen_ids.add(prod.product_id)
+                    all_products.append(prod)
+            next_url = (payload.get("response", {}).get("pagination") or {}).get("next_url") or None
+
+        return all_products

@@ -35,11 +35,8 @@ data class GeocodedLocation(
 object MultiStoreChecker {
     private const val VIP_CHANNEL_ID = "hotwheels_vip_alerts"
     private const val STD_CHANNEL_ID = "hotwheels_alerts"
-    private const val QUERY = "hot wheels"
     private const val MOBILE_UA =
         "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
-    private const val DESKTOP_UA =
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     private val PRICE_REGEX = Regex("[\\d,]+(?:\\.\\d+)?")
 
     private val RARE_KEYWORDS = listOf(
@@ -81,36 +78,41 @@ object MultiStoreChecker {
 
         if (cfg.enableBlinkit) {
             try {
-                fetched.addAll(fetchBlinkit(cfg.lat, cfg.lon))
+                fetched.addAll(fetchBlinkit(cfg.lat, cfg.lon, cfg.priorityKeywords))
             } catch (e: Exception) {
                 errors.add("Blinkit: ${e.message}")
             }
         }
-        if (cfg.enableFirstCry) {
-            try {
-                fetched.addAll(fetchFirstCry(cfg.pincode))
-            } catch (e: Exception) {
-                errors.add("FirstCry: ${e.message}")
-            }
+
+        // Preserve latest WebView-scanned items from Zepto / Instamart / BigBasket if Blinkit ran in background
+        val previousOtherStores = store.getLastProducts().filter {
+            !it.store.equals("Blinkit", ignoreCase = true) &&
+                ((it.store.equals("Zepto", true) && cfg.enableZepto) ||
+                    (it.store.equals("Instamart", true) && cfg.enableInstamart) ||
+                    (it.store.equals("BigBasket", true) && cfg.enableBigBasket))
         }
-        if (!cfg.localOnlyMode && cfg.enableToycra) {
-            try {
-                fetched.addAll(fetchShopifyStore("Toycra", "https://toycra.com"))
-            } catch (e: Exception) {
-                errors.add("Toycra: ${e.message}")
-            }
-        }
-        if (!cfg.localOnlyMode && cfg.enableFuncorp) {
-            try {
-                fetched.addAll(fetchShopifyStore("Funcorp", "https://www.funcorp.in"))
-            } catch (e: Exception) {
-                errors.add("Funcorp: ${e.message}")
-            }
+        fetched.addAll(previousOtherStores)
+
+        return processFetchedProducts(context, store, fetched, errors)
+    }
+
+    fun processFetchedProducts(
+        context: Context,
+        store: ConfigStore,
+        fetched: List<StoreProduct>,
+        errors: List<String> = emptyList(),
+    ): String {
+        val cfg = store.loadConfig()
+        val deduped = LinkedHashMap<String, StoreProduct>()
+        for (p in fetched) {
+            deduped["${p.store}:${p.id}"] = p
         }
 
-        val enriched = fetched.mapNotNull { p ->
+        val enriched = deduped.values.mapNotNull { p ->
             val haystack = "${p.brand} ${p.name}".lowercase()
-            val isHotWheels = haystack.contains("hot wheels") || haystack.contains("hotwheels")
+            val isHotWheels = haystack.contains("hot wheels") ||
+                haystack.contains("hotwheels") ||
+                haystack.contains("mattel")
             val withinPrice = cfg.maxPrice == null || p.price <= cfg.maxPrice
             if (!isHotWheels || !withinPrice) return@mapNotNull null
 
@@ -145,7 +147,7 @@ object MultiStoreChecker {
                 when (p.status) {
                     StockStatus.IN_STOCK -> {
                         val rank = if (vipBoost) 0 else 1
-                        val label = if (vipBoost) "RARE/PRIORITY NEW ARRIVAL" else "NEW ARRIVAL"
+                        val label = if (p.isPriorityMatch) "WATCHLIST MATCH" else if (p.isRare) "RARE NEW ARRIVAL" else "NEW ARRIVAL"
                         alerts.add(AlertItem(p, label, rank))
                     }
                     StockStatus.COMING_SOON -> {
@@ -157,7 +159,7 @@ object MultiStoreChecker {
                 }
             } else if (p.status == StockStatus.IN_STOCK && prev.status == StockStatus.COMING_SOON) {
                 val rank = if (vipBoost) 0 else 2
-                val label = if (vipBoost) "RARE COMING SOON -> LIVE NOW!" else "COMING SOON -> LIVE NOW!"
+                val label = if (vipBoost) "RARE COMING SOON -> LIVE!" else "COMING SOON -> LIVE!"
                 alerts.add(AlertItem(p, label, rank, prev.lastPrice))
             } else if (p.status == StockStatus.IN_STOCK && prev.status == StockStatus.OUT_OF_STOCK) {
                 val rank = if (vipBoost) 0 else 2
@@ -171,6 +173,8 @@ object MultiStoreChecker {
                 val reason = if (p.price < prev.lowestPrice) "NEW LOWEST PRICE" else "PRICE DROP"
                 val rank = if (vipBoost) 0 else 4
                 alerts.add(AlertItem(p, reason, rank, prev.lastPrice))
+            } else if (cfg.alertEveryScanOnWatchlist && p.isPriorityMatch && p.status == StockStatus.IN_STOCK) {
+                alerts.add(AlertItem(p, "WATCHLIST AVAILABLE", 0))
             }
 
             store.putProductState(
@@ -202,8 +206,8 @@ object MultiStoreChecker {
             }
         }
 
-        val errNote = if (errors.isNotEmpty()) " | Errors: ${errors.joinToString("; ")}" else ""
-        return "${cfg.addressName}: $inStockCount live, $comingSoonCount coming soon (${enriched.size} total), ${sortedAlerts.size} alert(s).$errNote$telegramNote"
+        val errNote = if (errors.isNotEmpty()) " | ${errors.joinToString("; ")}" else ""
+        return "${cfg.addressName}: $inStockCount in stock, $comingSoonCount coming soon (${enriched.size} total), ${sortedAlerts.size} alert(s).$errNote$telegramNote"
     }
 
     private fun statusSortWeight(status: StockStatus): Int {
@@ -220,7 +224,7 @@ object MultiStoreChecker {
         val req = Request.Builder()
             .url(url)
             .get()
-            .header("User-Agent", "HotWheelsDropRadar/4.0")
+            .header("User-Agent", "HotWheelsDropRadar/5.0")
             .build()
 
         client.newCall(req).execute().use { resp ->
@@ -247,7 +251,7 @@ object MultiStoreChecker {
         val req = Request.Builder()
             .url(url)
             .get()
-            .header("User-Agent", "HotWheelsDropRadar/4.0")
+            .header("User-Agent", "HotWheelsDropRadar/5.0")
             .build()
 
         client.newCall(req).execute().use { resp ->
@@ -274,18 +278,44 @@ object MultiStoreChecker {
         sendTelegramMessage(
             token.trim(),
             chatId.trim(),
-            "<b>Hot Wheels Race Radar connected!</b>\nVIP rare alerts, new arrivals &amp; coming soon drops will land here.",
+            "<b>Hot Wheels Race Radar connected!</b>\nVIP rare alerts, specific watchlist cars &amp; coming soon drops will land here.",
         )
     }
 
-    private fun fetchBlinkit(lat: Double, lon: Double): List<StoreProduct> {
-        val encoded = URLEncoder.encode(QUERY, "UTF-8")
-        var nextUrl: String? = "/v1/layout/search?q=$encoded"
+    fun fetchBlinkit(
+        lat: Double,
+        lon: Double,
+        watchlistKeywords: List<String> = emptyList(),
+    ): List<StoreProduct> {
         val results = mutableListOf<StoreProduct>()
         val seen = HashSet<String>()
+
+        // 1. Scan full Blinkit Hot Wheels catalog (up to 6 pages to catch both old & new cars)
+        fetchBlinkitQuery("hot wheels", lat, lon, maxPages = 6, seen = seen, out = results)
+
+        // 2. Also directly query specific Watchlist cars so targeted castings are never buried
+        for (kw in watchlistKeywords.take(4)) {
+            val clean = kw.trim()
+            if (clean.length >= 2) {
+                fetchBlinkitQuery("hot wheels $clean", lat, lon, maxPages = 1, seen = seen, out = results)
+            }
+        }
+        return results
+    }
+
+    private fun fetchBlinkitQuery(
+        query: String,
+        lat: Double,
+        lon: Double,
+        maxPages: Int,
+        seen: HashSet<String>,
+        out: MutableList<StoreProduct>,
+    ) {
+        val encoded = URLEncoder.encode(query, "UTF-8")
+        var nextUrl: String? = "/v1/layout/search?q=$encoded"
         var pageCount = 0
 
-        while (nextUrl != null && pageCount < 2) {
+        while (nextUrl != null && pageCount < maxPages) {
             pageCount++
             val fullUrl = if (nextUrl.startsWith("http")) nextUrl else "https://blinkit.com$nextUrl"
             val body = "{}".toRequestBody("application/json".toMediaType())
@@ -315,14 +345,16 @@ object MultiStoreChecker {
                     throw IllegalStateException("API is_success=false")
                 }
 
-                val responseObj = json.optJSONObject("response") ?: return results
-                val snippets = responseObj.optJSONArray("snippets") ?: return results
+                val responseObj = json.optJSONObject("response") ?: return
+                val snippets = responseObj.optJSONArray("snippets") ?: return
                 nextPageCandidate = responseObj.optJSONObject("pagination")
                     ?.optString("next_url")
                     ?.takeIf { it.isNotBlank() }
 
-                for (i in 0 until snippets.length()) {
-                    val data = snippets.optJSONObject(i)?.optJSONObject("data") ?: continue
+                val candidateNodes = mutableListOf<JSONObject>()
+                collectProductObjects(snippets, candidateNodes)
+
+                for (data in candidateNodes) {
                     val name = data.optJSONObject("name")?.optString("text")?.trim().orEmpty()
                     if (name.isEmpty()) continue
 
@@ -359,7 +391,6 @@ object MultiStoreChecker {
                         else -> "Blinkit"
                     }
 
-                    // Strict availability check: prevents false IN_STOCK when Blinkit app marks Out of Stock or Coming Soon
                     val status = when {
                         state == "coming_soon" || state == "upcoming" || state == "notify_me" ->
                             StockStatus.COMING_SOON
@@ -376,7 +407,7 @@ object MultiStoreChecker {
                         ?.ifEmpty { "grofers://pdp?product_id=$id" }
                         ?: "grofers://pdp?product_id=$id"
 
-                    results.add(
+                    out.add(
                         StoreProduct(
                             store = "Blinkit",
                             id = id,
@@ -398,153 +429,29 @@ object MultiStoreChecker {
             }
             nextUrl = nextPageCandidate
         }
-        return results
     }
 
-    private fun fetchFirstCry(pincode: String): List<StoreProduct> {
-        val urls = listOf(
-            "https://www.firstcry.com/hotwheels/5/0/113?sort=NewArrival&q=ard-hot%20wheels",
-            "https://www.firstcry.com/search?q=hot%20wheels",
-        )
-        val results = mutableListOf<StoreProduct>()
-        val seen = HashSet<String>()
-
-        for (url in urls) {
-            val reqBuilder = Request.Builder()
-                .url(url)
-                .get()
-                .header("User-Agent", DESKTOP_UA)
-                .header("Accept", "text/html,application/xhtml+xml")
-                .header("Accept-Language", "en-US,en;q=0.9")
-
-            if (pincode.isNotBlank()) {
-                reqBuilder.header("Cookie", "globalPincode=$pincode;")
+    private fun collectProductObjects(node: Any?, out: MutableList<JSONObject>) {
+        when (node) {
+            is JSONObject -> {
+                if (node.has("name") && node.optJSONObject("name") != null && node.has("product_id")) {
+                    out.add(node)
+                }
+                val keys = node.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    collectProductObjects(node.opt(key), out)
+                }
             }
-
-            client.newCall(reqBuilder.build()).execute().use { resp ->
-                if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
-                val htmlStr = resp.body?.string() ?: return@use
-                val blocks = htmlStr.split("class=\"list_block")
-                for (b in blocks.drop(1)) {
-                    val headerChunk = b.take(160)
-                    val isOut = headerChunk.contains("data-outstock=\"true\"")
-                    val pidMatch = Regex("listingpg-(\\d+)").find(b) ?: continue
-                    val pid = pidMatch.groupValues[1]
-                    if (!seen.add(pid)) continue
-
-                    val titleMatch = Regex("aria-label=\"([^\"]+)\"").find(b) ?: continue
-                    val title = Html.fromHtml(titleMatch.groupValues[1], Html.FROM_HTML_MODE_LEGACY).toString().trim()
-
-                    val saleMatch = Regex("aria-label=\"Sale price RS ([\\d.,]+)\"").find(b)
-                    val regMatch = Regex("aria-label=\"Regular price RS ([\\d.,]+)\"").find(b)
-                    val price = parsePrice(saleMatch?.groupValues?.get(1) ?: regMatch?.groupValues?.get(1)) ?: continue
-                    val mrp = parsePrice(regMatch?.groupValues?.get(1))
-
-                    val hrefMatch = Regex("href='([^']*product-detail[^']*)'").find(b)
-                        ?: Regex("href=\"([^\"]*product-detail[^\"]*)\"").find(b)
-                    var buyUrl = hrefMatch?.groupValues?.get(1)?.trim()
-                        ?: "https://www.firstcry.com/search?q=hot%20wheels"
-                    if (buyUrl.startsWith("//")) buyUrl = "https:$buyUrl"
-
-                    val imgMatch = Regex("<img[^>]+src=\"([^\"]+)\"").find(b)
-                    var imgUrl = imgMatch?.groupValues?.get(1)?.trim().orEmpty()
-                    if (imgUrl.startsWith("//")) imgUrl = "https:$imgUrl"
-
-                    val lowerTitle = title.lowercase()
-                    val status = when {
-                        !isOut -> StockStatus.IN_STOCK
-                        lowerTitle.contains("coming soon") || b.contains("Coming Soon", ignoreCase = true) ->
-                            StockStatus.COMING_SOON
-                        else -> StockStatus.OUT_OF_STOCK
-                    }
-
-                    val etaLabel = if (pincode.isNotBlank()) "PIN $pincode" else "FirstCry"
-                    results.add(
-                        StoreProduct(
-                            store = "FirstCry",
-                            id = pid,
-                            name = title,
-                            brand = "Hot Wheels",
-                            price = price,
-                            mrp = mrp,
-                            variant = "1 pc",
-                            etaText = etaLabel,
-                            status = status,
-                            imageUrl = imgUrl,
-                            buyUrl = buyUrl,
-                            deepLinkUrl = buyUrl,
-                            packageName = "fc.admin.fcp",
-                            isLocalStore = true,
-                        ),
-                    )
+            is JSONArray -> {
+                for (i in 0 until node.length()) {
+                    collectProductObjects(node.opt(i), out)
                 }
             }
         }
-        return results
     }
 
-    private fun fetchShopifyStore(storeName: String, baseUrl: String): List<StoreProduct> {
-        val url = "$baseUrl/search/suggest.json?q=hot+wheels&resources[type]=product&resources[limit]=10"
-        val req = Request.Builder()
-            .url(url)
-            .get()
-            .header("Accept", "application/json")
-            .header("User-Agent", MOBILE_UA)
-            .build()
-
-        client.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
-            val raw = resp.body?.string() ?: throw IllegalStateException("Empty response")
-            val json = JSONObject(raw)
-            val productsArr = json.optJSONObject("resources")
-                ?.optJSONObject("results")
-                ?.optJSONArray("products")
-                ?: return emptyList()
-
-            val results = mutableListOf<StoreProduct>()
-            for (i in 0 until productsArr.length()) {
-                val obj = productsArr.optJSONObject(i) ?: continue
-                val id = obj.optString("id").ifEmpty { obj.optLong("id", 0L).toString() }
-                val title = obj.optString("title").trim()
-                val price = parsePrice(obj.optString("price")) ?: continue
-                if (id == "0" || title.isEmpty()) continue
-                val mrp = parsePrice(obj.optString("compare_at_price_max"))
-
-                val available = obj.optBoolean("available", false)
-                var imageUrl = obj.optString("image", "").trim()
-                if (imageUrl.startsWith("//")) imageUrl = "https:$imageUrl"
-                val relUrl = obj.optString("url", "").trim()
-                val buyUrl = if (relUrl.startsWith("http")) relUrl else "$baseUrl$relUrl"
-
-                val lower = title.lowercase()
-                val status = when {
-                    available -> StockStatus.IN_STOCK
-                    lower.contains("coming soon") || lower.contains("pre-order") -> StockStatus.COMING_SOON
-                    else -> StockStatus.OUT_OF_STOCK
-                }
-
-                results.add(
-                    StoreProduct(
-                        store = storeName,
-                        id = id,
-                        name = title,
-                        brand = "Hot Wheels",
-                        price = price,
-                        mrp = mrp,
-                        variant = "Pan-India",
-                        etaText = "2-4 days",
-                        status = status,
-                        imageUrl = imageUrl,
-                        buyUrl = buyUrl,
-                        isLocalStore = false,
-                    ),
-                )
-            }
-            return results
-        }
-    }
-
-    private fun parsePrice(raw: String?): Double? {
+    fun parsePrice(raw: String?): Double? {
         if (raw.isNullOrBlank()) return null
         val match = PRICE_REGEX.find(raw) ?: return null
         return match.value.replace(",", "").toDoubleOrNull()
@@ -619,7 +526,6 @@ object MultiStoreChecker {
                     context.startActivity(nativeIntent)
                     return
                 } catch (_: Exception) {
-                    // Try next candidate or fallback
                 }
             }
         }
@@ -634,7 +540,7 @@ object MultiStoreChecker {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val vipChannel = NotificationChannel(
                 VIP_CHANNEL_ID,
-                "Rare, Priority & Coming Soon Drops",
+                "Rare, Watchlist & Coming Soon Drops",
                 NotificationManager.IMPORTANCE_HIGH,
             ).apply {
                 enableVibration(true)
@@ -668,7 +574,7 @@ object MultiStoreChecker {
             "[${it.product.store}] ${it.reason}: ${it.product.name} (${formatPrice(it.product.price)})"
         }
 
-        val titlePrefix = if (topAlert.priorityRank == 0) "RARE / PRIORITY DROP" else "Hot Wheels Drop"
+        val titlePrefix = if (topAlert.priorityRank == 0) "RARE / WATCHLIST DROP" else "Hot Wheels Drop"
         val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_car_placeholder)
             .setContentTitle("$titlePrefix (${alerts.size})")

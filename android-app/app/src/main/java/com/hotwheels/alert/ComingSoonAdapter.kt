@@ -43,9 +43,10 @@ class ComingSoonAdapter(
             tvStore.text = product.store.uppercase()
             tvStore.setTextColor(
                 when (product.store.lowercase()) {
-                    "blinkit" -> Color.parseColor("#F8CB46")
-                    "firstcry" -> Color.parseColor("#C084FC")
-                    else -> Color.parseColor("#38BDF8")
+                    "blinkit" -> Color.parseColor("#9A6700")
+                    "zepto" -> Color.parseColor("#6D28D9")
+                    "instamart" -> Color.parseColor("#EA580C")
+                    else -> Color.parseColor("#4D7C0F")
                 },
             )
             tvName.text = product.name

@@ -27,7 +27,7 @@
             android:background="@drawable/badge_coming_soon"
             android:fontFamily="sans-serif-black"
             android:text="COMING SOON"
-            android:textColor="#FBBF24"
+            android:textColor="#B45309"
             android:textSize="8.5sp" />
     </FrameLayout>
 
@@ -38,7 +38,7 @@
         android:fontFamily="sans-serif-black"
         android:paddingTop="6dp"
         android:text="BLINKIT"
-        android:textColor="#F8CB46"
+        android:textColor="#9A6700"
         android:textSize="9.5sp" />
 
     <TextView
@@ -50,7 +50,7 @@
         android:maxLines="2"
         android:paddingTop="2dp"
         android:text="Hot Wheels Car"
-        android:textColor="#F8FAFC"
+        android:textColor="#0F172A"
         android:textSize="12sp" />
 
     <TextView
@@ -60,6 +60,6 @@
         android:fontFamily="sans-serif-black"
         android:paddingTop="4dp"
         android:text="₹179"
-        android:textColor="#FFB800"
+        android:textColor="#0F172A"
         android:textSize="14sp" />
 </LinearLayout>

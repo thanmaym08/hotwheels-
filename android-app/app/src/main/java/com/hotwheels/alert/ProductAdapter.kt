@@ -79,15 +79,13 @@ class ProductAdapter(
 
             tvStoreBadge.text = product.store.uppercase()
             when (product.store.lowercase()) {
-                "blinkit" -> tvStoreBadge.setTextColor(Color.parseColor("#F8CB46"))
-                "firstcry" -> tvStoreBadge.setTextColor(Color.parseColor("#C084FC"))
-                "toycra" -> tvStoreBadge.setTextColor(Color.parseColor("#00B4FF"))
-                else -> tvStoreBadge.setTextColor(Color.parseColor("#FF5714"))
+                "blinkit" -> tvStoreBadge.setTextColor(Color.parseColor("#9A6700"))
+                "zepto" -> tvStoreBadge.setTextColor(Color.parseColor("#6D28D9"))
+                "instamart" -> tvStoreBadge.setTextColor(Color.parseColor("#EA580C"))
+                else -> tvStoreBadge.setTextColor(Color.parseColor("#4D7C0F"))
             }
 
-            tvVariantMeta.text = product.variant.ifBlank {
-                if (product.isLocalStore) "Local" else "Pan-India"
-            }
+            tvVariantMeta.text = product.variant.ifBlank { "1 unit" }
 
             tvEtaPill.text = when (product.status) {
                 StockStatus.COMING_SOON -> "COMING SOON"
@@ -107,7 +105,7 @@ class ProductAdapter(
                     itemView.alpha = 1.0f
                     btnBuy.setBackgroundResource(R.drawable.btn_blinkit_buy)
                     btnBuy.setTextColor(Color.WHITE)
-                    btnBuy.text = if (product.packageName.isNotEmpty()) "OPEN ↗" else "BUY ↗"
+                    btnBuy.text = "OPEN ↗"
                 }
                 StockStatus.COMING_SOON -> {
                     itemView.alpha = 0.96f
@@ -116,9 +114,9 @@ class ProductAdapter(
                     btnBuy.text = "SOON"
                 }
                 StockStatus.OUT_OF_STOCK -> {
-                    itemView.alpha = 0.64f
+                    itemView.alpha = 0.65f
                     btnBuy.setBackgroundResource(R.drawable.btn_sold_out)
-                    btnBuy.setTextColor(Color.parseColor("#94A3B8"))
+                    btnBuy.setTextColor(Color.parseColor("#64748B"))
                     btnBuy.text = "SOLD"
                 }
             }
