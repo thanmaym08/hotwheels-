@@ -3,9 +3,9 @@
     <style name="Theme.HotWheelsRadar" parent="Theme.MaterialComponents.Light.NoActionBar">
         <item name="colorPrimary">@color/hw_blinkit_green</item>
         <item name="colorPrimaryVariant">@color/hw_white</item>
-        <item name="colorOnPrimary">@color/hw_white</color>
+        <item name="colorOnPrimary">@color/hw_white</item>
         <item name="colorSecondary">@color/hw_flame_orange</item>
-        <item name="colorOnSecondary">@color/hw_white</color>
+        <item name="colorOnSecondary">@color/hw_white</item>
         <item name="android:windowBackground">@color/hw_canvas</item>
         <item name="android:statusBarColor">@color/hw_white</item>
         <item name="android:navigationBarColor">@color/hw_white</item>
