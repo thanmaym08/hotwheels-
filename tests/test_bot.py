@@ -55,8 +55,8 @@ def test_parse_search_response_filters_and_parses() -> None:
                         "brand_name": {"text": "Hot Wheels"},
                         "normal_price": {"text": "₹179"},
                         "mrp": {"text": "₹179"},
-                        "inventory": 1,
-                        "is_sold_out": False,
+                        "inventory": 0,
+                        "is_sold_out": True,
                         "product_state": "coming_soon",
                     },
                 },
@@ -74,12 +74,27 @@ def test_parse_search_response_filters_and_parses() -> None:
                         "stepper_data_v2": {"max_count": 0},
                     },
                 },
+                {
+                    "widget_type": "product_card_snippet_type_2",
+                    "data": {
+                        "product_id": "105",
+                        "name": {"text": "Hot Wheels 89 Mazda Savanna RX-7 FC3S"},
+                        "brand_name": {"text": "Hot Wheels"},
+                        "normal_price": {"text": "₹179"},
+                        "mrp": {"text": "₹179"},
+                        "inventory": 2,
+                        "is_sold_out": False,
+                        "product_state": "coming_soon",
+                        "cta": {"style": "atc_default", "count_type": "default"},
+                        "stepper_data_v2": {"max_count": 2},
+                    },
+                },
             ]
         },
     }
 
     products = parse_search_response(payload)
-    assert len(products) == 4
+    assert len(products) == 5
     assert products[0].product_id == "101"
     assert products[0].in_stock is True
     assert products[0].price == 299.0
@@ -89,6 +104,8 @@ def test_parse_search_response_filters_and_parses() -> None:
     assert products[2].in_stock is False
     assert products[3].product_id == "104"
     assert products[3].in_stock is False
+    assert products[4].product_id == "105"
+    assert products[4].in_stock is True
 
 
 def test_filter_products_brand_price_and_keywords() -> None:

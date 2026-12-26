@@ -3,6 +3,7 @@ package com.hotwheels.alert
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Locale
 
 enum class StockStatus {
     IN_STOCK,
@@ -174,8 +175,8 @@ class ConfigStore(context: Context) {
             .putBoolean("user_set_location", true)
             .putString("address_name", addressName.trim().ifEmpty { "Saved Location" })
             .putString("pincode", pincode.trim())
-            .putString("lat", "%.6f".format(lat))
-            .putString("lon", "%.6f".format(lon))
+            .putString("lat", String.format(Locale.US, "%.6f", lat))
+            .putString("lon", String.format(Locale.US, "%.6f", lon))
             .remove("last_products_json")
             .putString("last_status", "Location updated to $addressName. Scanning...")
             .apply()
@@ -190,8 +191,8 @@ class ConfigStore(context: Context) {
     }
 
     fun getLastStatus(): String {
-        return prefs.getString("last_status", "Tap 'Scan' to check Blinkit, Zepto, Instamart & BigBasket.")
-            ?: "Tap 'Scan' to check Blinkit, Zepto, Instamart & BigBasket."
+        val def = "Tap 'Scan' to check Blinkit, Zepto, Instamart, BigBasket & FirstCry."
+        return prefs.getString("last_status", def) ?: def
     }
 
     fun saveLastProducts(products: List<StoreProduct>) {

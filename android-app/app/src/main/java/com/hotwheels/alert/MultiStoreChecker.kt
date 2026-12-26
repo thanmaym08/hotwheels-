@@ -16,6 +16,9 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
+import java.util.Locale
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 data class AlertItem(
@@ -146,9 +149,10 @@ object MultiStoreChecker {
             store.saveLastProducts(enriched)
         }
 
+        val locBucket = "${String.format(Locale.US, "%.2f,%.2f", cfg.lat, cfg.lon)}_${cfg.pincode}"
         val alerts = mutableListOf<AlertItem>()
         for (p in enriched) {
-            val stateKey = "${p.store}:${p.id}"
+            val stateKey = "$locBucket:${p.store}:${p.id}"
             val prev = store.getProductState(stateKey)
             val lowest = if (prev == null) p.price else minOf(prev.lowestPrice, p.price)
             val vipBoost = p.isPriorityMatch || p.isRare
@@ -229,30 +233,71 @@ object MultiStoreChecker {
     }
 
     fun geocodeIndiaAddress(query: String): GeocodedLocation {
-        val encoded = URLEncoder.encode(query.trim(), "UTF-8")
-        val url = "https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&countrycodes=in&limit=1&q=$encoded"
+        val cleanQuery = query.trim()
+        val isPin = Regex("^\\d{6}$").matches(cleanQuery)
+        val encoded = URLEncoder.encode(cleanQuery, "UTF-8")
+        val primaryUrl = if (isPin) {
+            "https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&countrycodes=in&limit=5&postalcode=$encoded"
+        } else {
+            "https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&countrycodes=in&limit=5&q=$encoded"
+        }
+
+        var arr = queryNominatim(primaryUrl)
+        if (arr.length() == 0 && isPin) {
+            arr = queryNominatim("https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&countrycodes=in&limit=5&q=$encoded")
+        }
+        if (arr.length() == 0) throw IllegalArgumentException("Address/PIN not found.")
+
+        var best = arr.getJSONObject(0)
+        var bestScore = Int.MIN_VALUE
+        for (i in 0 until arr.length()) {
+            val cand = arr.getJSONObject(i)
+            val addr = cand.optJSONObject("address")
+            val type = cand.optString("type").lowercase()
+            val clazz = cand.optString("class").lowercase()
+            var score = 0
+            if (addr != null) {
+                if (addr.optString("postcode").isNotBlank()) score += 10
+                if (isPin && addr.optString("postcode") == cleanQuery) score += 25
+                if (addr.optString("suburb").isNotBlank() || addr.optString("neighbourhood").isNotBlank()) score += 15
+                if (addr.optString("road").isNotBlank()) score += 10
+            }
+            if (clazz == "place" && type in setOf("suburb", "neighbourhood", "quarter", "locality", "village")) score += 12
+            if (type in setOf("administrative", "state", "country")) score -= 10
+            if (score > bestScore) {
+                bestScore = score
+                best = cand
+            }
+        }
+
+        val addr = best.optJSONObject("address")
+        val postcode = addr?.optString("postcode").orEmpty()
+        val area = addr?.optString("suburb")?.ifEmpty {
+            addr.optString("neighbourhood").ifEmpty { addr.optString("city_district") }
+        }.orEmpty()
+        val city = addr?.optString("city")?.ifEmpty {
+            addr.optString("town").ifEmpty { addr.optString("state_district") }
+        }.orEmpty()
+        val shortName = listOf(area, city).filter { it.isNotBlank() }.distinct().joinToString(", ")
+            .ifBlank { best.optString("name").ifBlank { cleanQuery } }
+
+        return GeocodedLocation(
+            displayName = shortName,
+            pincode = postcode.ifBlank { if (isPin) cleanQuery else "" },
+            lat = best.getString("lat").toDouble(),
+            lon = best.getString("lon").toDouble(),
+        )
+    }
+
+    private fun queryNominatim(url: String): JSONArray {
         val req = Request.Builder()
             .url(url)
             .get()
-            .header("User-Agent", "HotWheelsDropRadar/5.0")
+            .header("User-Agent", "HotWheelsDropRadar/7.0")
             .build()
-
         client.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) throw IllegalStateException("Geocoder HTTP ${resp.code}")
-            val arr = JSONArray(resp.body?.string() ?: "[]")
-            if (arr.length() == 0) throw IllegalArgumentException("Address/PIN not found.")
-            val first = arr.getJSONObject(0)
-            val addr = first.optJSONObject("address")
-            val postcode = addr?.optString("postcode").orEmpty()
-            val shortName = addr?.optString("suburb")?.ifEmpty {
-                addr.optString("city").ifEmpty { addr.optString("town") }
-            }?.ifEmpty { first.optString("name") } ?: query
-            return GeocodedLocation(
-                displayName = shortName.ifBlank { query },
-                pincode = postcode,
-                lat = first.getString("lat").toDouble(),
-                lon = first.getString("lon").toDouble(),
-            )
+            return JSONArray(resp.body?.string() ?: "[]")
         }
     }
 
@@ -300,17 +345,149 @@ object MultiStoreChecker {
         val results = mutableListOf<StoreProduct>()
         val seen = HashSet<String>()
 
-        // 1. Scan full Blinkit Hot Wheels catalog (up to 6 pages to catch both old & new cars)
-        fetchBlinkitQuery("hot wheels", lat, lon, maxPages = 6, seen = seen, out = results)
+        // 1. Deep catalog sweep (up to 15 pages -> catches 140+ castings including deep longtail pages)
+        fetchBlinkitQuery("hot wheels", lat, lon, maxPages = 15, seen = seen, out = results)
 
-        // 2. Also directly query specific Watchlist cars so targeted castings are never buried
-        for (kw in watchlistKeywords.take(4)) {
+        // 2. Targeted collector sweeps + custom Watchlist cars so rare/old models are never buried
+        val extraQueries = linkedSetOf(
+            "hotwheels",
+            "hot wheels premium",
+            "hot wheels porsche",
+            "hot wheels f1",
+        )
+        for (kw in watchlistKeywords.take(6)) {
             val clean = kw.trim()
             if (clean.length >= 2) {
-                fetchBlinkitQuery("hot wheels $clean", lat, lon, maxPages = 1, seen = seen, out = results)
+                extraQueries.add("hot wheels $clean")
             }
         }
-        return results
+        for (q in extraQueries) {
+            try {
+                fetchBlinkitQuery(q, lat, lon, maxPages = 1, seen = seen, out = results)
+            } catch (_: Exception) {
+                // Keep primary catalog intact if an extra query hits rate-limit or returns empty
+            }
+        }
+
+        // 3. Live PDP verification for Coming Soon or borderline Rare/Watchlist items
+        // Catches Blinkit search cache lag where search reports coming_soon/oos while PDP is live!
+        return verifyBlinkitPdpStatuses(results, lat, lon, watchlistKeywords)
+    }
+
+    private fun verifyBlinkitPdpStatuses(
+        products: MutableList<StoreProduct>,
+        lat: Double,
+        lon: Double,
+        watchlistKeywords: List<String>,
+    ): List<StoreProduct> {
+        val candidateIndices = mutableListOf<Int>()
+        for (i in products.indices) {
+            val p = products[i]
+            val lower = p.name.lowercase()
+            val isWatchOrRare = RARE_KEYWORDS.any { lower.contains(it) } ||
+                watchlistKeywords.any { kw -> kw.isNotBlank() && lower.contains(kw.lowercase()) }
+            if (p.status == StockStatus.COMING_SOON || (p.status == StockStatus.OUT_OF_STOCK && isWatchOrRare)) {
+                candidateIndices.add(i)
+                if (candidateIndices.size >= 8) break
+            }
+        }
+        if (candidateIndices.isEmpty()) return products
+
+        val pool = Executors.newFixedThreadPool(4)
+        val futures = candidateIndices.map { idx ->
+            pool.submit(
+                Callable<Pair<Int, StockStatus?>> {
+                    val p = products[idx]
+                    idx to fetchBlinkitPdpLiveStatus(p.id, lat, lon)
+                },
+            )
+        }
+        try {
+            for (f in futures) {
+                try {
+                    val (idx, liveStatus) = f.get(10, TimeUnit.SECONDS)
+                    if (liveStatus != null && liveStatus != products[idx].status) {
+                        val old = products[idx]
+                        products[idx] = old.copy(
+                            status = liveStatus,
+                            etaText = if (liveStatus == StockStatus.IN_STOCK && old.etaText.equals("Blinkit", ignoreCase = true)) {
+                                "Live PDP"
+                            } else {
+                                old.etaText
+                            },
+                        )
+                    }
+                } catch (_: Exception) {
+                }
+            }
+        } finally {
+            pool.shutdownNow()
+        }
+        return products
+    }
+
+    private fun fetchBlinkitPdpLiveStatus(productId: String, lat: Double, lon: Double): StockStatus? {
+        return try {
+            val req = Request.Builder()
+                .url("https://blinkit.com/v1/layout/product/$productId")
+                .post("{}".toRequestBody("application/json".toMediaType()))
+                .header("Accept", "application/json, text/plain, */*")
+                .header("User-Agent", MOBILE_UA)
+                .header("lat", lat.toString())
+                .header("lon", lon.toString())
+                .header("cur_lat", lat.toString())
+                .header("cur_lon", lon.toString())
+                .header("app_client", "consumer_web")
+                .header("platform", "desktop_web")
+                .header("Origin", "https://blinkit.com")
+                .build()
+
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return null
+                val raw = resp.body?.string() ?: return null
+                val root = JSONObject(raw)
+                val responseObj = root.optJSONObject("response") ?: return null
+
+                // Check sticky PDP footer first (authoritative Add-to-cart state), fallback to first product data node
+                val footerData = responseObj
+                    .optJSONObject("page_level_components")
+                    ?.optJSONObject("sticky")
+                    ?.optJSONArray("footer_snippet_models")
+                    ?.optJSONObject(0)
+                    ?.optJSONObject("snippet")
+                    ?.optJSONObject("data")
+
+                val candidate = footerData ?: run {
+                    val snips = responseObj.optJSONArray("snippets")
+                    var found: JSONObject? = null
+                    if (snips != null) {
+                        for (i in 0 until minOf(6, snips.length())) {
+                            val d = snips.optJSONObject(i)?.optJSONObject("data")
+                            if (d != null && d.has("product_state") && d.has("inventory")) {
+                                found = d
+                                break
+                            }
+                        }
+                    }
+                    found
+                } ?: return null
+
+                val ps = candidate.optString("product_state").lowercase()
+                val inv = candidate.optInt("inventory", 0)
+                val sold = candidate.optBoolean("is_sold_out", false)
+                val maxCnt = candidate.optJSONObject("stepper_data_v2")?.optInt("max_count", inv) ?: inv
+                val ctaStyle = candidate.optJSONObject("cta")?.optString("style")?.lowercase().orEmpty()
+                val blocked = ctaStyle.contains("notify") || ctaStyle.contains("coming") || ctaStyle.contains("disabled")
+
+                when {
+                    !sold && inv > 0 && maxCnt > 0 && !blocked && ps != "out_of_stock" && ps != "sold_out" -> StockStatus.IN_STOCK
+                    ps == "coming_soon" || ps == "upcoming" || ctaStyle.contains("notify") || ctaStyle.contains("coming") -> StockStatus.COMING_SOON
+                    else -> StockStatus.OUT_OF_STOCK
+                }
+            }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun fetchBlinkitQuery(
@@ -378,7 +555,16 @@ object MultiStoreChecker {
                     val mrp = parsePrice(data.optJSONObject("mrp")?.optString("text"))
                     val variant = data.optJSONObject("variant")?.optString("text")?.trim().orEmpty()
                     val brand = data.optJSONObject("brand_name")?.optString("text")?.trim().orEmpty()
-                    val imageUrl = data.optJSONObject("image")?.optString("url")?.trim().orEmpty()
+                    val rawImageUrl = data.optJSONObject("image")?.optString("url")?.trim().orEmpty()
+                    val imageUrl = rawImageUrl.ifBlank {
+                        data.optJSONObject("media_container")
+                            ?.optJSONArray("items")
+                            ?.optJSONObject(0)
+                            ?.optJSONObject("image")
+                            ?.optString("url")
+                            ?.trim()
+                            .orEmpty()
+                    }
 
                     val inventory = data.optInt("inventory", 0)
                     val soldOut = data.optBoolean("is_sold_out", false)
@@ -398,6 +584,31 @@ object MultiStoreChecker {
                     val ctaStyle = data.optJSONObject("cta")?.optString("style")?.lowercase().orEmpty()
                     val badgesRaw = data.optJSONArray("product_badges")?.toString()?.lowercase().orEmpty()
                     val overlayRaw = data.optString("overlay_text", "").lowercase()
+                    val merchantId = data.optString("merchant_id").ifBlank {
+                        data.optJSONObject("atc_action")
+                            ?.optJSONObject("add_to_cart")
+                            ?.optJSONObject("cart_item")
+                            ?.optString("merchant_id")
+                            .orEmpty()
+                    }
+                    val blockedByCta = ctaStyle.contains("notify") ||
+                        ctaStyle.contains("coming") ||
+                        ctaStyle.contains("disabled") ||
+                        ctaStyle.contains("sold") ||
+                        ctaStyle.contains("out_of_stock")
+                    val blockedByOverlay = overlayRaw.contains("out of stock") ||
+                        overlayRaw.contains("sold out") ||
+                        overlayRaw.contains("currently unavailable")
+                    // Real-world Blinkit quirk: longtail Hot Wheels often keep search product_state='coming_soon'
+                    // even when inventory > 0, is_sold_out=false, max_count > 0, and PDP shows Add to Cart!
+                    val isBuyableNow = !soldOut &&
+                        inventory > 0 &&
+                        maxCount > 0 &&
+                        unavailQty == 0 &&
+                        !blockedByCta &&
+                        !blockedByOverlay &&
+                        state != "out_of_stock" &&
+                        state != "sold_out"
                     val hasComingSoonHint = state == "coming_soon" ||
                         state == "upcoming" ||
                         state == "notify_me" ||
@@ -413,19 +624,28 @@ object MultiStoreChecker {
                     }
 
                     val status = when {
+                        isBuyableNow -> StockStatus.IN_STOCK
                         hasComingSoonHint -> StockStatus.COMING_SOON
-                        state == "available" && !soldOut && inventory > 0 && maxCount > 0 && unavailQty == 0 ->
-                            StockStatus.IN_STOCK
-                        else ->
-                            StockStatus.OUT_OF_STOCK
+                        else -> StockStatus.OUT_OF_STOCK
+                    }
+
+                    val variantWithStore = if (merchantId.isNotBlank()) {
+                        "${variant.ifBlank { "1 unit" }} • #$merchantId"
+                    } else {
+                        variant
+                    }
+                    val fallbackDeepLink = if (merchantId.isNotBlank()) {
+                        "grofers://pdp?product_id=$id&merchant_id=$merchantId"
+                    } else {
+                        "grofers://pdp?product_id=$id"
                     }
 
                     val deepLink = data.optJSONObject("click_action")
                         ?.optJSONObject("blinkit_deeplink")
                         ?.optString("url")
                         ?.trim()
-                        ?.ifEmpty { "grofers://pdp?product_id=$id" }
-                        ?: "grofers://pdp?product_id=$id"
+                        ?.ifEmpty { fallbackDeepLink }
+                        ?: fallbackDeepLink
 
                     out.add(
                         StoreProduct(
@@ -435,7 +655,7 @@ object MultiStoreChecker {
                             brand = brand,
                             price = price,
                             mrp = mrp,
-                            variant = variant,
+                            variant = variantWithStore,
                             etaText = etaDisplay,
                             status = status,
                             imageUrl = imageUrl,
@@ -455,79 +675,94 @@ object MultiStoreChecker {
         val urls = listOf(
             "https://www.firstcry.com/hotwheels/5/0/113?sort=NewArrival&q=ard-hot%20wheels",
             "https://www.firstcry.com/search?q=hot%20wheels",
+            "https://www.firstcry.com/search?q=hot%20wheels%20die%20cast",
+            "https://www.firstcry.com/search?q=hot%20wheels%205%20pack",
         )
         val results = mutableListOf<StoreProduct>()
         val seen = HashSet<String>()
 
         for (url in urls) {
-            val reqBuilder = Request.Builder()
-                .url(url)
-                .get()
-                .header("User-Agent", DESKTOP_UA)
-                .header("Accept", "text/html,application/xhtml+xml")
-                .header("Accept-Language", "en-US,en;q=0.9")
+            try {
+                val reqBuilder = Request.Builder()
+                    .url(url)
+                    .get()
+                    .header("User-Agent", DESKTOP_UA)
+                    .header("Accept", "text/html,application/xhtml+xml")
+                    .header("Accept-Language", "en-US,en;q=0.9")
 
-            if (pincode.isNotBlank()) {
-                reqBuilder.header("Cookie", "globalPincode=$pincode;")
-            }
-
-            client.newCall(reqBuilder.build()).execute().use { resp ->
-                if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
-                val htmlStr = resp.body?.string() ?: return@use
-                val blocks = htmlStr.split("class=\"list_block")
-                for (b in blocks.drop(1)) {
-                    val headerChunk = b.take(160)
-                    val isOut = headerChunk.contains("data-outstock=\"true\"")
-                    val pidMatch = Regex("listingpg-(\\d+)").find(b) ?: continue
-                    val pid = pidMatch.groupValues[1]
-                    if (!seen.add(pid)) continue
-
-                    val titleMatch = Regex("aria-label=\"([^\"]+)\"").find(b) ?: continue
-                    val title = Html.fromHtml(titleMatch.groupValues[1], Html.FROM_HTML_MODE_LEGACY).toString().trim()
-
-                    val saleMatch = Regex("aria-label=\"Sale price RS ([\\d.,]+)\"").find(b)
-                    val regMatch = Regex("aria-label=\"Regular price RS ([\\d.,]+)\"").find(b)
-                    val price = parsePrice(saleMatch?.groupValues?.get(1) ?: regMatch?.groupValues?.get(1)) ?: continue
-                    val mrp = parsePrice(regMatch?.groupValues?.get(1))
-
-                    val hrefMatch = Regex("href='([^']*product-detail[^']*)'").find(b)
-                        ?: Regex("href=\"([^\"]*product-detail[^\"]*)\"").find(b)
-                    var buyUrl = hrefMatch?.groupValues?.get(1)?.trim()
-                        ?: "https://www.firstcry.com/search?q=hot%20wheels"
-                    if (buyUrl.startsWith("//")) buyUrl = "https:$buyUrl"
-
-                    val imgMatch = Regex("<img[^>]+src=\"([^\"]+)\"").find(b)
-                    var imgUrl = imgMatch?.groupValues?.get(1)?.trim().orEmpty()
-                    if (imgUrl.startsWith("//")) imgUrl = "https:$imgUrl"
-
-                    val lowerTitle = title.lowercase()
-                    val status = when {
-                        !isOut -> StockStatus.IN_STOCK
-                        lowerTitle.contains("coming soon") || b.contains("Coming Soon", ignoreCase = true) || b.contains("Notify Me", ignoreCase = true) ->
-                            StockStatus.COMING_SOON
-                        else -> StockStatus.OUT_OF_STOCK
-                    }
-
-                    val etaLabel = if (pincode.isNotBlank()) "PIN $pincode" else "FirstCry"
-                    results.add(
-                        StoreProduct(
-                            store = "FirstCry",
-                            id = pid,
-                            name = title,
-                            brand = "Hot Wheels",
-                            price = price,
-                            mrp = mrp,
-                            variant = "1 pc",
-                            etaText = etaLabel,
-                            status = status,
-                            imageUrl = imgUrl,
-                            buyUrl = buyUrl,
-                            deepLinkUrl = buyUrl,
-                            packageName = "fc.admin.fcp",
-                            isLocalStore = true,
-                        ),
-                    )
+                if (pincode.isNotBlank()) {
+                    reqBuilder.header("Cookie", "globalPincode=$pincode; Pincode=$pincode; PINCODE=$pincode;")
                 }
+
+                client.newCall(reqBuilder.build()).execute().use { resp ->
+                    if (!resp.isSuccessful) return@use
+                    val htmlStr = resp.body?.string() ?: return@use
+                    val blocks = htmlStr.split("class=\"list_block")
+                    for (rawBlock in blocks.drop(1)) {
+                        // Trim footer/pagination off the final card block so global nav "Notify Me" never leaks in
+                        val b = rawBlock
+                            .substringBefore("<div class=\"pagn")
+                            .substringBefore("class=\"footer")
+                            .substringBefore("<footer")
+                            .take(4500)
+                        val openingTag = b.substringBefore(">")
+                        val isOut = openingTag.contains("data-outstock=\"true\"", ignoreCase = true) ||
+                            openingTag.contains("data-outstock='true'", ignoreCase = true)
+                        val pidMatch = Regex("listingpg-(\\d+)").find(b) ?: continue
+                        val pid = pidMatch.groupValues[1]
+                        if (!seen.add(pid)) continue
+
+                        val titleMatch = Regex("aria-label=\"([^\"]+)\"").find(b) ?: continue
+                        val title = Html.fromHtml(titleMatch.groupValues[1], Html.FROM_HTML_MODE_LEGACY).toString().trim()
+                        if (!title.lowercase().contains("hot wheels") && !title.lowercase().contains("hotwheels")) continue
+
+                        val saleMatch = Regex("aria-label=\"Sale price RS ([\\d.,]+)\"").find(b)
+                        val regMatch = Regex("aria-label=\"Regular price RS ([\\d.,]+)\"").find(b)
+                        val price = parsePrice(saleMatch?.groupValues?.get(1) ?: regMatch?.groupValues?.get(1)) ?: continue
+                        val mrp = parsePrice(regMatch?.groupValues?.get(1))
+
+                        val hrefMatch = Regex("href='([^']*product-detail[^']*)'").find(b)
+                            ?: Regex("href=\"([^\"]*product-detail[^\"]*)\"").find(b)
+                        var buyUrl = hrefMatch?.groupValues?.get(1)?.trim()
+                            ?: "https://www.firstcry.com/search?q=hot%20wheels"
+                        if (buyUrl.startsWith("//")) buyUrl = "https:$buyUrl"
+
+                        val imgMatch = Regex("<img[^>]+src=\"([^\"]+)\"").find(b)
+                        var imgUrl = imgMatch?.groupValues?.get(1)?.trim().orEmpty()
+                        if (imgUrl.startsWith("//")) imgUrl = "https:$imgUrl"
+
+                        val lowerTitle = title.lowercase()
+                        val cardLower = b.lowercase()
+                        val status = when {
+                            !isOut -> StockStatus.IN_STOCK
+                            lowerTitle.contains("coming soon") || cardLower.contains("coming soon") || cardLower.contains("pre-order") ->
+                                StockStatus.COMING_SOON
+                            else -> StockStatus.OUT_OF_STOCK
+                        }
+
+                        val etaLabel = if (pincode.isNotBlank()) "PIN $pincode" else "FirstCry"
+                        results.add(
+                            StoreProduct(
+                                store = "FirstCry",
+                                id = pid,
+                                name = title,
+                                brand = "Hot Wheels",
+                                price = price,
+                                mrp = mrp,
+                                variant = "1 pc",
+                                etaText = etaLabel,
+                                status = status,
+                                imageUrl = imgUrl,
+                                buyUrl = buyUrl,
+                                deepLinkUrl = buyUrl,
+                                packageName = "fc.admin.fcp",
+                                isLocalStore = true,
+                            ),
+                        )
+                    }
+                }
+            } catch (_: Exception) {
+                // Continue scanning remaining FirstCry categories/queries if one fails
             }
         }
         return results

@@ -92,22 +92,21 @@ def parse_search_response(payload: dict[str, Any]) -> list[Product]:
         cart_item = ((data.get("atc_action") or {}).get("add_to_cart") or {}).get("cart_item") or {}
         unavail_qty = int(cart_item.get("unavailable_quantity") or 0)
         cta_style = str((data.get("cta") or {}).get("style") or "").lower()
-        badges_str = str(data.get("product_badges") or "").lower()
         overlay_str = str(data.get("overlay_text") or "").lower()
-        is_coming_soon = (
-            product_state in {"coming_soon", "upcoming", "notify_me"}
-            or "coming" in cta_style
-            or "notify" in cta_style
-            or "coming soon" in badges_str
-            or "coming soon" in overlay_str
+        blocked_by_cta = any(tok in cta_style for tok in ("notify", "coming", "disabled", "sold", "out_of_stock"))
+        blocked_by_overlay = any(
+            tok in overlay_str for tok in ("out of stock", "sold out", "currently unavailable")
         )
+        # Blinkit longtail Hot Wheels often keep search product_state='coming_soon'
+        # while live inventory > 0, max_count > 0, is_sold_out=False, and PDP allows Add to Cart.
         in_stock = (
-            not is_coming_soon
-            and product_state == "available"
-            and (not is_sold_out)
+            (not is_sold_out)
             and inventory > 0
             and max_count > 0
             and unavail_qty == 0
+            and (not blocked_by_cta)
+            and (not blocked_by_overlay)
+            and product_state not in {"out_of_stock", "sold_out"}
         )
 
         products.append(
@@ -139,7 +138,7 @@ class BlinkitClient:
             client_kwargs["proxy"] = proxy_url
         self._client = primp.Client(**client_kwargs)
 
-    def search_products(self, query: str, lat: float, lon: float, max_pages: int = 5) -> list[Product]:
+    def search_products(self, query: str, lat: float, lon: float, max_pages: int = 12) -> list[Product]:
         """Query Blinkit search across paginated pages for a query and delivery coordinates."""
         encoded_query = quote(query)
         next_url: str | None = f"{BLINKIT_SEARCH_URL}?q={encoded_query}"
